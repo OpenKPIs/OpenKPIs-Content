@@ -1,28 +1,37 @@
 # Event: Site Search
-# Generated: 2026-09-21T17:38:55.507Z
+# Generated: 2026-11-29T01:49:13.881Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Event Name: Site Search
-Event Serialization: always
+Aliases: [Internal Search, Onsite Search, Product Search]
+
+Event Serialization: One per completed product search
 
 Description: |
-  Site Search is the standard search event, recorded each time a shopper executes a query against the storefront's internal product search, whether by submitting the search box, pressing enter or selecting an autocomplete suggestion. It carries search_term, search_type, search_source and search_results_count, and it is the single source for Site Searches, Internal Search Term, Zero-Results Search Rate and Search-to-Purchase Conversion Rate. It is the canonical search event; Property Search is its Real Estate variant, which keeps the same search event and adds location and radius parameters.
+  Records when a shopper submits a product search and the storefront returns a response. It shows what shoppers look for, including searches that find no matches.
 
 Category: Engagement
 
-Tags: [event, E-commerce: Product Discovery & Merchandising (Search/Filters/PDP)]
+Tags: [site search, product discovery]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Discovery
+Journey / Navigation Area: [Discovery]
 
+Owning Function: Merchandising
 
-Event Type: standard
+Scope: Event
 
-Aggregation Window: Event, Session, Daily, Weekly, Monthly
+Measurement Channels: [Web]
+
+GA4 Collection Classification: Recommended
+
+Adobe XDM Classification: Custom XDM
+
+Trigger Condition: WHEN the storefront search service returns a successful response to a submitted product query, THEN emit site_search.
 
 GA4 Event: |
   search
@@ -32,131 +41,103 @@ Adobe Event: |
 
 W3 Data Layer: |
   {
-    "event": [
-      {
-        "eventInfo": {
-          "eventName": "search"
-        },
-        "search": {
-          "search_term": "running shoes",
-          "search_type": "keyword",
-          "search_results_count": 24,
-          "search_source": "header",
-          "search_scope": "all",
-          "search_term_original": "runnign shoes",
-          "page_type": "search_results",
-          "is_refire": false
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "site_search",
+            "eventId": "site-search-8f7c2a41",
+            "timeStamp": "2026-11-18T15:22:10Z"
+          },
+          "attributes": {
+            "search_term": "running shoes",
+            "search_results_count": 24
+          }
         }
-      }
-    ]
+      ]
+    }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "search",
-    "search_term": "running shoes",
-    "search_type": "keyword",
-    "search_results_count": 24,
-    "search_source": "header",
-    "search_scope": "all",
-    "search_term_original": "runnign shoes",
-    "page_type": "search_results",
-    "is_refire": false
-  }
+  [
+    {
+      "event": "search",
+      "event_id": "site-search-8f7c2a41",
+      "occurred_at": "2026-11-18T15:22:10Z",
+      "search_term": "running shoes",
+      "search_results_count": 24
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "search",
-    "search": {
-      "search_term": "running shoes",
-      "search_type": "keyword",
-      "search_results_count": 24,
-      "search_source": "header",
-      "search_scope": "all",
-      "search_term_original": "runnign shoes",
-      "page_type": "search_results",
-      "is_refire": false
+  [
+    {
+      "event": "search",
+      "eventInfo": {
+        "eventId": "site-search-8f7c2a41",
+        "timestamp": "2026-11-18T15:22:10Z"
+      },
+      "data": {
+        "search_term": "running shoes",
+        "search_results_count": 24
+      }
     }
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "search",
-    "_experience": {
-      "analytics": {
-        "customDimensions": {
-          "eVars": {
-            "searchTerm": "running shoes",
-            "searchType": "keyword",
-            "searchSource": "header",
-            "searchScope": "all",
-            "searchTermOriginal": "runnign shoes"
-          },
-          "props": {
-            "pageType": "search_results"
-          }
-        },
-        "event1to100": {
-          "event1": {
-            "value": 24
-          }
-        }
-      }
-    },
-    "_<tenant>": {
-      "search": {
-        "isRefire": false
+  [
+    {
+      "_id": "site-search-8f7c2a41",
+      "timestamp": "2026-11-18T15:22:10Z",
+      "eventType": "search",
+      "_openkpis": {
+        "search_term": "running shoes",
+        "search_results_count": 24
       }
     }
-  }
+  ]
 
-Parameters: |
-  {
-    "search_term": "string - normalised query text as executed (trimmed, lower-cased, PII-redacted, max 100 characters); required",
-    "search_type": "string - how the query was issued: keyword, suggestion, recent or voice; required",
-    "search_results_count": "integer - number of products returned by the search service for the query, 0 for a null result; required",
-    "search_source": "string - interface element where the search was initiated: header, mobile_menu, no_results_page or results_page; optional",
-    "search_scope": "string - scope of the query: all, or the category id when the search is restricted to a department; optional",
-    "search_term_original": "string - query as typed before auto-correction, sent only when the engine rewrote the term; optional",
-    "page_type": "string - template of the page on which the search was initiated (home, category, product, cart, search_results); optional",
-    "is_refire": "boolean - true when the event is re-emitted by a reload or history restore of a search results URL, excluded from search counts; optional"
-  }
+Calculation Notes: |
+  1️⃣ At search completion, the storefront search service assigns one stable event ID and freezes the action snapshot.
+  2️⃣ Use one logical sender per destination. Retries reuse the ID and snapshot. Deduplicate by event ID.
+  3️⃣ Count suggestions that run a new query. Exclude typing, reloads, pagination, sorting, and filter changes.
+  4️⃣ Require analytics consent. Remove personal data before collection and omit events whose terms cannot be made safe.
+  5️⃣ Use the total match count at completion, including zero when a completed search finds no matches.
 
+Business Use Case: |
+  1️⃣ Merchandising reviews frequent searches with zero matches and decides where to add synonyms or fill assortment gaps.
+  2️⃣ The search product team reviews common queries with few matches to decide which search rules to test.
 
 
-Dependencies:
-  Events: [property-search]
-  Dimensions: [page-type]
+Source Data: [Commerce Platform, Digital Analytics]
 
-Source Data: Digital Analytics (GA4)
+Report Attributes: [Internal Search Term, Search Results Count]
 
-    Report Attributes: |
-  Internal Search Term; Search Type; Search Source; Search Scope; Search Results Count; Page Type; Device Category; Traffic Source
+Segment Eligibility: |
+  Internal Search Term EXISTS
 
-    Dashboard Usage: [Onsite Search Performance, Product Discovery & Merchandising, Zero-Results Search Monitor, Weekly Trading Review]
 
-    Segment Eligibility: |
-  true
+Derived Dimensions: [search-results-count-band, sort-option]
 
-    Related Dimensions: [internal-search-term, page-type, device-category, traffic-source]
+Derived Metrics: [average-search-depth, search-results-views, unique-searchers]
 
-    Derived Dimensions: [internal-search-term]
+Derived KPIs: [search-exit-rate, site-search-revenue-contribution-rate, site-search-usage-rate]
 
-    Derived Metrics: [site-searches]
+Data Sensitivity: Internal
 
-    Derived KPIs: [zero-results-search-rate, search-to-purchase-conversion-rate]
+Contains PII: No
 
-    Data Sensitivity: Internal
+Status: draft
 
-    Contains PII: No
+Version: 1.0.0
 
-    Status: draft
+Validation Status: qa_passed
 
-    Contributed By: devyendarm
+Contributed By: devyendarm
 
-    Created At: 2026-09-21T17:38:44.101+00:00
+Created At: 2026-11-21T16:08:09.385+00:00
 
-    Last Modified By: devyendarm
+Last Modified By: devyendarm
 
-    Last Modified At: 2026-09-21T17:38:53.393+00:00
+Last Modified At: 2026-11-29T01:49:13.473+00:00
 
