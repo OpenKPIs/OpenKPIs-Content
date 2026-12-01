@@ -1,82 +1,147 @@
 # KPI: Session
-# Generated: 2026-05-26T03:49:14.303Z
+# Generated: 2026-12-01T03:05:11.993Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Session
-Formula: COUNT(Session ID)
+Aliases: [Visit]
+
+Formula: Total sessions
 
 Description: |
-  A session represents a group of user interactions with a website that take place within a given time frame. It is essential for understanding user behavior and engagement.
+  Counts visits that began on the website during the reporting period. It helps teams see when site use rises or falls.
 
 Category: Engagement
 
-Tags: [user behavior, website, analytics]
+Tags: [website traffic, sessions, engagement]
 
-Industry: [["Retail","E-commerce","SaaS","Media","Technology"]]
+Industry: [Retail, E-commerce, SaaS, Media, Technology]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Digital Analytics
+Journey / Navigation Area: [Cross-Journey]
+
+Owning Function: Digital Experience
 
 Scope: Session
 
-Measure Type: count
+Measurement Channels: [Web]
 
-Aggregation Window: Session, Time based - Hourly/Daily/Monthly/Yearly
+Measure Type: Counter
+
+Aggregation Window: [Yearly, Monthly, Weekly, Daily, Hourly, Selected Reporting Period]
 
 GA4 Event: |
-  session_start
+  site_session_started — records the start of a website visit
 
 Adobe Event: |
-  sessionStart
+  site_session_started — records the start of a website visit
 
 W3 Data Layer: |
-  {"event":"sessionStart","session":{"sessionID":"s123","startTime":"2023-10-01T10:00:00Z"}}
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "site_session_started",
+            "eventId": "visit-start-7c12beed-ff20-462d-8ca8-9cda52ac14e1",
+            "timeStamp": "2026-11-18T10:00:00Z"
+          }
+        }
+      ]
+    }
+  }
 
 GA4 Data Layer: |
-  {"event":"session_start","session_id":"s123"}
+  [
+    {
+      "event": "site_session_started",
+      "event_id": "visit-start-7c12beed-ff20-462d-8ca8-9cda52ac14e1",
+      "occurred_at": "2026-11-18T10:00:00Z"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {"event":"sessionStarted","eventInfo":{"eventName":"sessionStarted"},"session":{"sessionID":"s123"}}
+  [
+    {
+      "event": "site_session_started",
+      "eventInfo": {
+        "eventId": "visit-start-7c12beed-ff20-462d-8ca8-9cda52ac14e1",
+        "timestamp": "2026-11-18T10:00:00Z"
+      }
+    }
+  ]
 
 XDM Mapping: |
-  {"eventType":"web.sessions","web":{"sessions":{"value":1}}}
+  [
+    {
+      "_id": "visit-start-7c12beed-ff20-462d-8ca8-9cda52ac14e1",
+      "timestamp": "2026-11-18T10:00:00Z",
+      "eventType": "site_session_started"
+    }
+  ]
 
-SQL Query: |
-  SELECT COUNT(DISTINCT session_id) AS sessions FROM user_interactions WHERE interaction_date BETWEEN '2023-01-01' AND '2023-12-31'
+Google Analytics SQL: |
+  WITH received_starts AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS session_start_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS started_at
+    FROM `your_project.your_dataset.events_*`
+    WHERE event_name = 'site_session_started'
+      AND event_timestamp < UNIX_MICROS(@report_end)
+      AND (
+        _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+        OR _TABLE_SUFFIX BETWEEN 'intraday_' AND CONCAT('intraday_', FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY)))
+      )
+  )
+  SELECT COUNT(DISTINCT NULLIF(session_start_id, '')) AS sessions
+  FROM received_starts
+  WHERE started_at >= @report_start AND started_at < @report_end
+
+AEP Query Service SQL: |
+  -- Run with drop_system_columns=false to expose Adobe-managed ingestion time.
+  SELECT COUNT(DISTINCT NULLIF(_id, '')) AS sessions
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'site_session_started'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
 
 Calculation Notes: |
-  Sessions typically expire after 30 minutes of inactivity; adjust for time zone differences.
+  1️⃣ Count one session per globally unique start ID assigned by the source.
+  2️⃣ Start a session on first activity or when activity resumes after the configured inactivity timeout.
+  3️⃣ Use the original start time, including the UTC period start and excluding the period end.
+  4️⃣ Count only events received by each analytics platform before the reporting period ended.
+  5️⃣ Exclude starts without a session start ID.
 
 Business Use Case: |
-  Product teams analyze Sessions to understand peak usage times and optimize server resources.
+  1️⃣ Digital experience teams compare hourly session counts to choose quieter times for site maintenance.
 
-Dependencies: |
-  session_start
 
-Source Data: Digital Analytics
+Source Data: [Digital Analytics]
 
-Report Attributes: |
-  Sessions, User, Duration
+Report Attributes: [Session Start Date]
 
-Dashboard Usage: [Traffic Analysis, User Behavior]
+Recommended Reporting Views: [Website Traffic Trends, Hourly Traffic Patterns]
 
 Segment Eligibility: |
-  true
+  Session Start ID EXISTS
 
-Related KPIs: [Page Views, Bounce Rate]
+Related KPIs: [bounce-rate, pages-per-session]
 
-Data Sensitivity: public
+Data Sensitivity: Internal
 
 Contains PII: No
 
 Status: draft
 
+
+
 Contributed By: devyendarm
 
-Created At: 2026-05-26T03:49:13.737813+00:00
+Created At: 2026-12-01T03:05:01.831+00:00
 
 Last Modified By: devyendarm
 
+Last Modified At: 2026-12-01T03:05:11.593+00:00
 
