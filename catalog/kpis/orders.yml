@@ -1,205 +1,116 @@
 # KPI: Orders
-# Generated: 2026-08-19T17:32:35.635Z
+# Generated: 2026-12-01T03:06:11.526Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Orders
-Formula: Orders = COUNT(DISTINCT order_id)
+Aliases: [Order Count, Confirmed Orders]
+
+Formula: Total confirmed orders
 
 Description: |
-  Indicates the number purchases or transactions successfully completed an individual customer or all customers during a selected time period.
+  Counts customer orders confirmed during the reporting period. It shows sales volume at the point of confirmation.
 
-Category: Conversion
+Category: Revenue & Monetization
 
+Tags: [order volume, purchase confirmation, e-commerce]
 
-Industry: [["E-commerce"]]
+Industry: [E-commerce, Retail]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Digital analytics, Business intelligence
+Journey / Navigation Area: [Purchase]
 
-Scope: Global
+Owning Function: Order Management
+
+Scope: Event
+
+Measurement Channels: [Web]
 
 Measure Type: Counter
 
-Aggregation Window: Session, User, Time based - Hourly/Daily/Monthly/Yearly
+Aggregation Window: [Selected Reporting Period]
 
 GA4 Event: |
-  purchase
+  purchase — records a confirmed order
 
 Adobe Event: |
-  purchase
+  commerce.purchases — records a confirmed order
 
 W3 Data Layer: |
-  window.digitalData = {
-    page: {
-      pageInfo: {
-        pageName: "Order Confirmation",
-        destinationURL: window.location.href
-      },
-      category: {
-        primaryCategory: "Ecommerce",
-        pageType: "Purchase Confirmation"
-      }
-    },
-    transaction: {
-      transactionID: "T_12345_1",
-      total: {
-        basePrice: 30.03,
-        taxAmount: 4.90,
-        shipping: 5.99,
-        currency: "USD"
-      },
-      voucherCode: "SUMMER_SALE",
-      item: [{
-        productInfo: {
-          productName: "Stan and Friends Tee",
-          sku: "SKU_12345",
-          manufacturer: "Google"
-        },
-        category: {
-          primaryCategory: "Apparel",
-          subCategory1: "Adult",
-          subCategory2: "Shirts"
-        },
-        quantity: 3,
-        price: {
-          basePrice: 10.01,
-          currency: "USD"
-        },
-        attributes: {
-          variant: "green",
-          coupon: "SUMMER_FUN",
-          discount: 2.22
-        }
-      }]
-    },
-    event: [{
-      eventInfo: {
-        eventName: "Purchase",
-        eventType: "transaction",
-        eventAction: "purchase-complete"
-      }
-    }]
-  };
+  {"digitalData":{"event":[{"eventInfo":{"eventName":"purchase","eventID":"purchase-web01-10482","timeStamp":"2026-11-18T15:24:30Z"}}],"transaction":{"transactionID":"web01-10482","item":[{"productInfo":{"productID":"SKU-418"}}]}}}
 
 GA4 Data Layer: |
-  {
-          transaction_id: "T_12345_1",
-          value: 30.03,
-          tax: 4.90,
-          shipping: 5.99,
-          currency: "USD",
-          coupon: "SUMMER_SALE",
-          items: [
-          // If someone purchases more than one item,
-          // you can add those items to the items array
-           {
-            item_id: "SKU_12345",
-            item_name: "Stan and Friends Tee",
-            affiliation: "Google Merchandise Store",
-            coupon: "SUMMER_FUN",
-            discount: 2.22,
-            index: 0,
-            item_brand: "Google",
-            item_category: "Apparel",
-            item_category2: "Adult",
-            item_category3: "Shirts",
-            item_category4: "Crew",
-            item_category5: "Short sleeve",
-            item_list_id: "related_products",
-            item_list_name: "Related Products",
-            item_variant: "green",
-            location_id: "ChIJIQBpAG2ahYAR_6128GcTUEo",
-            price: 10.01,
-            quantity: 3
-          }]
-      }
+  [{"event":"purchase","event_id":"purchase-web01-10482","occurred_at":"2026-11-18T15:24:30Z","ecommerce":{"transaction_id":"web01-10482","items":[{"item_id":"SKU-418"}]}}]
 
+Adobe Client Data Layer: |
+  [{"event":"commerce.purchases","eventInfo":{"eventId":"purchase-web01-10482","timestamp":"2026-11-18T15:24:30Z","transactionId":"web01-10482"},"commerce":{"purchases":{"value":1}},"productListItems":[{"SKU":"SKU-418"}]}]
 
 XDM Mapping: |
-  /*In a practical setup, it is a practice to XDM-formatted object into the Adobe Client Data Layer to have the benefit of both.
-  
-  window.adobeDataLayer.push({
-    "event": "order-complete",
-    "xdm": {
-      // The XDM block from above goes here
-    }
-  });
-  */
-  
-  {
-    "xdm": {
-      "eventType": "commerce.purchases",
-      "commerce": {
-        "order": {
-          "purchaseID": "T_12345_1",
-          "currencyCode": "USD",
-          "priceTotal": 30.03,
-          "taxAmount": 4.90,
-          "shippingAmount": 5.99,
-          "purchaseReferralCode": "SUMMER_SALE"
-        },
-        "purchases": {
-          "value": 1
-        }
-      },
-      "productListItems": [
-        {
-          "SKU": "SKU_12345",
-          "name": "Stan and Friends Tee",
-          "quantity": 3,
-          "priceTotal": 30.03,
-          "product": "SKU_12345"
-        }
-      ]
-    }
-  }
+  [{"_id":"purchase-web01-10482","timestamp":"2026-11-18T15:24:30Z","eventType":"commerce.purchases","commerce":{"purchases":{"value":1},"order":{"purchaseID":"web01-10482"}},"productListItems":[{"SKU":"SKU-418"}]}]
 
 Google Analytics SQL: |
-  SELECT COUNT(DISTINCT order_id) AS total_orders, DATE(TIMESTAMP_MICROS(event_timestamp)) AS order_date FROM `your_project.your_dataset.ecommerce_events`, UNNEST(event_params) AS params WHERE event_name = 'purchase' AND params.key = 'order_id' GROUP BY order_date ORDER BY order_date;
+  WITH confirmations AS (
+    SELECT ecommerce.transaction_id AS transaction_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p
+        WHERE p.key = 'occurred_at') AS TIMESTAMP) AS confirmed_at
+    FROM `project.analytics_dataset.events_*`
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT COUNT(DISTINCT NULLIF(transaction_id, '')) AS total_orders
+  FROM confirmations
+  WHERE confirmed_at >= @report_start AND confirmed_at < @report_end;
 
 AEP Query Service SQL: |
-  SELECT COUNT(DISTINCT commerce.purchases.orderID) AS total_orders, DATE(eventTimestamp) AS order_date FROM your_dataset.your_table WHERE eventType = 'commerce.purchases' GROUP BY order_date ORDER BY order_date;
+  -- Configure the Query Service session with drop_system_columns=false before running this query.
+  SELECT COUNT(DISTINCT NULLIF(commerce.order.purchaseID, '')) AS total_orders
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.purchases'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= TIMESTAMP '{{REPORT_START_UTC}}'
+    AND timestamp < TIMESTAMP '{{REPORT_END_UTC}}';
 
 Calculation Notes: |
-  1️⃣ Filter duplicate transactions by unique order_id.
-  2️⃣ Exclude test or internal transactions via predefined filters.
-  3️⃣ Consider refunds or cancellations as adjustments in Orders and downstream Revenue KPIs to report actual business impacting metrics.
+  1️⃣ Count each transaction ID once. Prefix store-local IDs so they are unique across the analytics input.
+  2️⃣ Exclude confirmations with a missing or empty transaction ID.
+  3️⃣ Use the original confirmation time. Include the period start and exclude its end.
+  4️⃣ Count only events each analytics platform receives before period end. Delivery delays can cause totals to differ.
+  5️⃣ Exclude test and internal orders at the source before sending purchase confirmations.
 
 Business Use Case: |
-  1️⃣ Marketing Attribution & ROI: Identify which campaigns actually drive orders & revenue versus those that just drive "window shopping" (traffic)
-  2️⃣ Inventory & Supply Chain Management: Order volume over time allows businesses to predict future demand and avoid "Stockouts" or overstocking
-  3️⃣ Customer Loyalty & Retention Analysis: 
-  4️⃣ Product Performance: identify high-interest items that convert or failed to convert due to price, reviews, or poor descriptions etc.,
-  5️⃣ Product Finding Methods: Analyze which site features like internal search, category menus, or recommendation widgets are most effective at leading users to a final purchase.
+  1️⃣ Order Management uses order volume trends to schedule staff for peak periods.
+  2️⃣ Inventory teams use shifts in order volume to decide when to review stock plans.
 
 Dependencies:
   Events: [purchase]
+  Dimensions: [transaction-id]
 
-Source Data: Digital analytics, Business intelligence
+Source Data: [Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  Order ID, Transaction Date, Revenue, Items Purchased, Campaign, Product category
+Report Attributes: [Order confirmation date, Transaction ID]
 
-Dashboard Usage: [Product Performance, Sales/E-commerce Dashboard, Key Metrics]
+Recommended Reporting Views: [Order Volume Trends, Sales Performance]
 
 Segment Eligibility: |
-  True
+  Transaction ID EXISTS
 
-Related KPIs: [Revenue]
+Related KPIs: [revenue, average-order-value]
 
 Data Sensitivity: Internal
 
 Contains PII: No
 
-Status: published
+Status: draft
+
+
 
 Contributed By: devyendarm
 
-Created At: 2025-11-30T20:11:33.689+00:00
+Created At: 2026-12-01T03:06:01.981+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-05-07T18:12:51.151+00:00
+Last Modified At: 2026-12-01T03:06:11.227+00:00
 
