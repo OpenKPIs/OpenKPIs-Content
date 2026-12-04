@@ -1,9 +1,10 @@
 # Dimension: Product Brand
-# Generated: 2026-12-04T13:07:08.974Z
+# Generated: 2026-12-04T13:07:13.362Z
 # Contributed by: devyendarm
-
+# Last modified by: devyendarm
 
 Dimension Name: Product Brand
+Aliases: [Item Brand]
 
 
 Description: |
@@ -13,31 +14,161 @@ Category: Engagement
 
 Tags: [brand, merchandising, product detail views]
 
+Industry: [E-commerce, Retail]
+
+Business Criticality: Medium
+
+Journey / Navigation Area: [Product Experience]
+
+Owning Function: Merchandising
+
+Scope: Product
+
+Measurement Channels: [Mobile App, Web]
+
+Data Type: string
 
 
+GA4 Event: |
+  view_item — records the featured product’s catalog brand
+
+Adobe Event: |
+  commerce.productViews — records the featured product’s catalog brand
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "product_detail_viewed",
+            "eventId": "pdv-7c8d2f41-69a0-42dd-b379-1b5526833c19",
+            "timeStamp": "2026-11-12T15:24:30Z"
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "productID": "SKU-1042"
+          },
+          "attributes": {
+            "brand": "Northline"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "view_item",
+      "event_id": "pdv-7c8d2f41-69a0-42dd-b379-1b5526833c19",
+      "occurred_at": "2026-11-12T15:24:30Z",
+      "ecommerce": {
+        "items": [
+          {
+            "item_id": "SKU-1042",
+            "item_brand": "Northline"
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "commerce.productViews",
+      "eventInfo": {
+        "eventId": "pdv-7c8d2f41-69a0-42dd-b379-1b5526833c19",
+        "timestamp": "2026-11-12T15:24:30Z"
+      },
+      "data": {
+        "productBrand": "Northline"
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1042"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "pdv-7c8d2f41-69a0-42dd-b379-1b5526833c19",
+      "timestamp": "2026-11-12T15:24:30Z",
+      "eventType": "commerce.productViews",
+      "productListItems": [
+        {
+          "SKU": "SKU-1042"
+        }
+      ],
+      "_openkpis": {
+        "productBrand": "Northline"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH received_views AS (
+    SELECT
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS viewed_at,
+      items
+    FROM `PROJECT_ID.DATASET_ID.events_*`
+    WHERE event_name = 'view_item'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end_utc), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end_utc)
+  )
+  SELECT DISTINCT v.event_id, item.item_id AS product_id, item.item_brand AS product_brand
+  FROM received_views AS v
+  CROSS JOIN UNNEST(v.items) AS item
+  WHERE v.viewed_at >= @report_start_utc AND v.viewed_at < @report_end_utc
+    AND v.event_id <> '' AND item.item_id <> ''
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false in the Query Service session before running this SELECT.
+  WITH received_views AS (
+    SELECT _id AS event_id, EXPLODE(productListItems) AS item,
+           _openkpis.productBrand AS product_brand
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'commerce.productViews'
+      AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+      AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+      AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+  )
+  SELECT DISTINCT event_id, item.SKU AS product_id, product_brand
+  FROM received_views
+  WHERE event_id <> '' AND item.SKU <> ''
+
+Calculation Notes: |
+  1️⃣ Record only the featured product on each detail view and keep its catalog brand unchanged.
+  2️⃣ Use the time of the view. Include the reporting period start and exclude its end.
+  3️⃣ Each platform includes views it received before the period ended. Delivery delays can affect coverage.
+  4️⃣ Give each view a unique event ID. Count retries with the same ID and original product details once.
+  5️⃣ Exclude views without an event ID or a product ID.
+
+Business Use Case: |
+  1️⃣ Merchandising teams compare product detail views by brand to decide which brands to feature in product listings.
 
 
+Source Data: [Product Information, Digital Analytics]
+
+Report Attributes: [Product Brand, Product ID]
+
+Segment Eligibility: |
+  Product Brand EXISTS
+
+Related Dimensions: [product-name, item-category]
 
 
+Data Sensitivity: Internal
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Contains PII: No
 
 Status: draft
 
@@ -47,5 +178,7 @@ Contributed By: devyendarm
 
 Created At: 2026-12-04T13:07:08.395+00:00
 
+Last Modified By: devyendarm
 
+Last Modified At: 2026-12-04T13:07:13.056+00:00
 
