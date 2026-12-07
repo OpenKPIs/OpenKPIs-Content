@@ -1,0 +1,203 @@
+# KPI: Out-of-Stock Product View Rate
+# Generated: 2026-12-07T15:08:56.979Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+KPI Name: Out-of-Stock Product View Rate
+
+Formula: Out-of-stock product detail views ÷ Product detail views × 100
+
+Description: |
+  Of all product detail views, this KPI shows the percentage where the main product was out of stock in that storefront at the time of the view. Views with unknown stock status stay in the total.
+
+Category: Operational Efficiency
+
+Tags: [product availability, stockouts, product detail views]
+
+Industry: [E-commerce, Retail]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Product Experience]
+
+Owning Function: Inventory
+
+Scope: Event
+
+Measurement Channels: [Mobile App, Web]
+
+Measure Type: Percentage
+
+Aggregation Window: [Selected Reporting Period]
+
+GA4 Event: |
+  view_item — records a product detail view and its main product’s stock status
+
+Adobe Event: |
+  commerce.productViews — records a product detail view and its main product’s stock status
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "product_viewed",
+            "eventId": "pv-8b2f1bd0",
+            "timeStamp": "2026-11-18T16:24:00Z"
+          },
+          "attributes": {
+            "productViewContext": "Product detail"
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "productID": "SKU-1842"
+          },
+          "attributes": {
+            "inventoryAvailabilityStatus": "Out of stock"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "view_item",
+      "event_id": "pv-8b2f1bd0",
+      "occurred_at": "2026-11-18T16:24:00Z",
+      "product_view_context": "Product detail",
+      "inventory_availability_status": "Out of stock",
+      "ecommerce": {
+        "items": [
+          {
+            "item_id": "SKU-1842"
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "commerce.productViews",
+      "eventInfo": {
+        "eventId": "pv-8b2f1bd0",
+        "timestamp": "2026-11-18T16:24:00Z"
+      },
+      "data": {
+        "productViewContext": "Product detail",
+        "inventoryAvailabilityStatus": "Out of stock"
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1842"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "pv-8b2f1bd0",
+      "timestamp": "2026-11-18T16:24:00Z",
+      "eventType": "commerce.productViews",
+      "_openkpis": {
+        "productViewContext": "Product detail",
+        "inventoryAvailabilityStatus": "Out of stock"
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1842"
+        }
+      ]
+    }
+  ]
+
+Google Analytics SQL: |
+  -- The source assigns a unique ID per view across configured inputs. Retries repeat the first payload.
+  -- For product detail views, item 0 is the main product whose storefront stock status was captured.
+  WITH received_views AS (
+    SELECT
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS view_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS viewed_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'product_view_context') AS view_context,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'inventory_availability_status') AS stock_status,
+      items[SAFE_OFFSET(0)].item_id AS main_product_id
+    FROM `{{GA4_EXPORT_PROJECT}}.{{GA4_EXPORT_DATASET}}.events_*`
+    WHERE event_name = 'view_item' AND event_timestamp < UNIX_MICROS(@report_end)
+      AND (_TABLE_SUFFIX BETWEEN '00000000' AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end, 'UTC'), INTERVAL 1 DAY))
+        OR _TABLE_SUFFIX BETWEEN 'intraday_00000000' AND CONCAT('intraday_', FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end, 'UTC'), INTERVAL 1 DAY))))
+  )
+  SELECT 100.0 * SAFE_DIVIDE(
+    COUNT(DISTINCT IF(stock_status = 'Out of stock', view_id, NULL)), COUNT(DISTINCT view_id)
+  ) AS out_of_stock_product_view_rate
+  FROM received_views
+  WHERE view_context = 'Product detail'
+    AND viewed_at >= @report_start AND viewed_at < @report_end
+    AND NULLIF(TRIM(view_id), '') IS NOT NULL
+    AND NULLIF(TRIM(main_product_id), '') IS NOT NULL
+  HAVING COUNT(DISTINCT view_id) > 0
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false. REPORT_END_EPOCH_MS and REPORT_END_UTC represent the same instant.
+  -- The source assigns a unique ID per view across configured inputs. Retries repeat the first payload.
+  -- For product detail views, item 0 is the main product whose storefront stock status was captured.
+  SELECT 100.0 * COUNT(DISTINCT CASE WHEN _openkpis.inventoryAvailabilityStatus = 'Out of stock' THEN _id END)
+    / NULLIF(COUNT(DISTINCT _id), 0) AS out_of_stock_product_view_rate
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.productViews'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND _openkpis.productViewContext = 'Product detail'
+    AND NULLIF(TRIM(_id), '') IS NOT NULL
+    AND NULLIF(TRIM(productListItems[0].SKU), '') IS NOT NULL
+  HAVING COUNT(DISTINCT _id) > 0
+
+Calculation Notes: |
+  1️⃣ Count product detail views with an event ID and a main product ID. Stock status applies to the first item.
+  2️⃣ Count each view ID once. The first emission sets the view details, which every retry repeats.
+  3️⃣ Use view time for period membership and count events each platform received before the period ended.
+  4️⃣ Keep product detail views with unknown or missing stock status in the total.
+  5️⃣ Return no row when no product detail views qualify.
+
+Business Use Case: |
+  1️⃣ Inventory teams prioritize replenishment for products with many detail views and frequent out-of-stock views.
+
+Dependencies:
+  Events: [product-view]
+
+Source Data: [Commerce Platform, Digital Analytics]
+
+Report Attributes: [Main Product Identifier, Inventory Availability Status]
+
+Recommended Reporting Views: [Product Availability, Product Detail Performance]
+
+Segment Eligibility: |
+  Inventory Availability Status EQUALS "Out of stock"
+
+Related KPIs: [product-detail-view-rate, views-item]
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+
+
+Contributed By: devyendarm
+
+Created At: 2026-12-07T15:08:32.4+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-07T15:08:56.49+00:00
+
