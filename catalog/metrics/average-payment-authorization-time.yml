@@ -1,0 +1,162 @@
+# Metric: Average Payment Authorization Time
+# Generated: 2026-12-10T14:09:18.831Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Metric Name: Average Payment Authorization Time
+
+Formula: Total payment authorization time ÷ Payment authorization attempts with a decision
+
+Description: |
+  Average time in seconds from sending a payment authorization request to receiving an approval or decline. Payments teams use it to spot slow processor responses.
+
+Category: Technical Reliability
+
+Tags: [payment authorization, response time, checkout]
+
+Industry: [E-commerce, Retail]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Payment]
+
+Owning Function: Payments
+
+Scope: Event
+
+Measurement Channels: [Backend / API]
+
+Measure Type: Average
+
+Aggregation Window: [Selected Reporting Period]
+
+GA4 Event: |
+  payment_authorization_decided — records response time for an approval or decline
+
+Adobe Event: |
+  payment_authorization_decided — records response time for an approval or decline (Custom XDM)
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "payment_authorization_decided",
+            "eventId": "auth-decision-7f3b64a1",
+            "timeStamp": "2026-12-03T16:20:05.820Z",
+            "authorizationDurationMs": 820
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "payment_authorization_decided",
+      "event_id": "auth-decision-7f3b64a1",
+      "occurred_at": "2026-12-03T16:20:05.820Z",
+      "authorization_duration_ms": 820
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "payment_authorization_decided",
+      "eventInfo": {
+        "eventId": "auth-decision-7f3b64a1",
+        "timestamp": "2026-12-03T16:20:05.820Z"
+      },
+      "data": {
+        "authorizationDurationMs": 820
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "auth-decision-7f3b64a1",
+      "timestamp": "2026-12-03T16:20:05.820Z",
+      "eventType": "payment_authorization_decided",
+      "_openkpis": {
+        "authorizationDurationMs": 820
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH received AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS event_id,
+      (SELECT p.value.int_value FROM UNNEST(event_params) AS p WHERE p.key = 'authorization_duration_ms') AS duration_ms,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS decision_at
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'payment_authorization_decided'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT AVG(CAST(duration_ms AS FLOAT64)) / 1000.0 AS average_payment_authorization_seconds
+  FROM (
+    SELECT DISTINCT event_id, duration_ms
+    FROM received
+    WHERE decision_at >= @report_start AND decision_at < @report_end
+      AND NULLIF(TRIM(event_id), '') IS NOT NULL
+      AND duration_ms >= 0
+  ) AS decided_attempts
+
+AEP Query Service SQL: |
+  -- Set drop_system_columns=false in the Query Service session before running this query.
+  SELECT AVG(CAST(duration_ms AS DOUBLE)) / 1000.0 AS average_payment_authorization_seconds
+  FROM (
+    SELECT DISTINCT _id AS event_id, _openkpis.authorizationDurationMs AS duration_ms
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'payment_authorization_decided'
+      AND _acp_system_metadata.ingestTime < CAST($report_end_epoch_ms AS BIGINT)
+      AND timestamp >= CAST($report_start AS TIMESTAMP)
+      AND timestamp < CAST($report_end AS TIMESTAMP)
+      AND NULLIF(TRIM(_id), '') IS NOT NULL
+      AND _openkpis.authorizationDurationMs >= 0
+  ) AS decided_attempts
+
+Calculation Notes: |
+  1️⃣ Include approvals and declines received by the payment service from period start up to, but excluding, period end.
+  2️⃣ Count each attempt once by its unique event ID. Delivery retries reuse the original ID, decision time, and duration.
+  3️⃣ Exclude attempts with a missing event ID or a missing or negative elapsed time.
+  4️⃣ Count events received by each analytics platform before period end. Delivery delays can cause coverage to differ.
+  5️⃣ Return a null average when no attempts qualify.
+
+Business Use Case: |
+  1️⃣ Payments teams investigate rising response times to decide whether to adjust payment routing.
+
+
+Source Data: [Payment Processor, Commerce Platform, Digital Analytics]
+
+Report Attributes: [Authorization decision date]
+
+Recommended Reporting Views: [Payment Performance]
+
+Segment Eligibility: |
+  Authorization Duration EXISTS
+
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+
+
+Contributed By: devyendarm
+
+Created At: 2026-12-10T14:08:45.075+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-10T14:09:18.369+00:00
+
