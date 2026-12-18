@@ -1,132 +1,144 @@
 # KPI: Abandoned Cart Recovery Rate
-# Generated: 2026-10-15T07:40:44.705Z
+# Generated: 2026-12-18T23:09:03.620Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Abandoned Cart Recovery Rate
-Formula: (Abandoned carts that led to a completed order / Abandoned carts) × 100
+Aliases: [Cart Recovery Rate, Abandoned Cart Conversion Rate]
+
+Formula: Abandoned carts that led to a confirmed order ÷ Abandoned carts whose recovery period has ended × 100
 
 Description: |
-  Percentage of abandoned shopping carts that later lead to a completed order within the recovery period. Includes orders placed with or without marketing contact.
+  Among abandoned carts whose recovery period has ended, this is the percentage that led to a confirmed order within that period. It includes purchases with or without marketing contact.
 
 Category: Conversion
 
-Tags: [Cart recovery, Checkout, E-commerce]
+Tags: [cart recovery, cart abandonment, purchase conversion]
 
-Industry: [["E-commerce, Retail"]]
+Industry: [E-commerce, Retail]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Cart and checkout recovery
+Journey / Navigation Area: [Purchase, Cart]
 
-Scope: Global
+Owning Function: Marketing
+
+Scope: Event
+
+Measurement Channels: [Backend / API, Mobile App, Web]
 
 Measure Type: Percentage
 
-Aggregation Window: Daily, Weekly, Monthly
+Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  Collect add_to_cart, remove_from_cart, begin_checkout and purchase. Send custom merchant_id and cart_id as event-level parameters outside ecommerce. Purchase includes ecommerce.transaction_id and items. Cart events carry the same cart key and the items involved. Configure tags to forward these fields; the mapping illustrates purchase.
+  cart_abandoned — records the first inactivity deadline reached by a nonempty cart without a confirmed order
+  purchase — confirms an order linked to the original cart
 
 Adobe Event: |
-  Map additions, removals, checkout and purchase to commerce.productListAdds, commerce.productListRemovals, commerce.checkouts and commerce.purchases. Configure Adobe Client Data Layer rules to populate XDM. Purchase uses commerce.order.purchaseID. Define cartContext.merchantID and cartContext.cartID as strings under the organization's tenant namespace, replacing _tenant. Map the layer's cart fields to that context on every event. The XDM fragment illustrates purchase.
+  cart_abandoned — records the first inactivity deadline reached by a nonempty cart without a confirmed order
+  commerce.purchases — confirms an order linked to the original cart
 
 W3 Data Layer: |
   {
     "digitalData": {
-      "cart": {
-        "cartID": "c_82f1",
-        "attributes": {
-          "merchantID": "m_31"
-        },
-        "item": [
-          {
-            "productInfo": {
-              "productID": "SKU-100"
-            },
-            "quantity": 1
-          }
-        ]
-      },
-      "transaction": {
-        "transactionID": "o_93a2",
-        "attributes": {
-          "merchantID": "m_31",
-          "cartID": "c_82f1"
-        },
-        "item": [
-          {
-            "productInfo": {
-              "productID": "SKU-100"
-            },
-            "quantity": 1
-          }
-        ]
-      },
       "event": [
         {
           "eventInfo": {
-            "eventName": "purchase",
-            "eventAction": "purchase"
+            "eventName": "cart_abandoned",
+            "eventID": "abandon-82f1",
+            "timeStamp": "2026-10-20T12:00:00Z"
           },
           "attributes": {
-            "merchantID": "m_31",
-            "cartID": "c_82f1",
-            "transactionID": "o_93a2"
+            "cartID": "m31-c82f1"
+          }
+        },
+        {
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "purchase-93a2",
+            "timeStamp": "2026-10-21T09:00:00Z"
+          },
+          "attributes": {
+            "cartID": "m31-c82f1",
+            "transactionID": "m31-o93a2"
           }
         }
-      ]
+      ],
+      "cart": {
+        "cartID": "m31-c82f1"
+      },
+      "transaction": {
+        "transactionID": "m31-o93a2",
+        "item": [
+          {
+            "productInfo": {
+              "productID": "SKU-100"
+            },
+            "quantity": 1
+          }
+        ]
+      }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "purchase",
-    "merchant_id": "m_31",
-    "cart_id": "c_82f1",
-    "ecommerce": {
-      "transaction_id": "o_93a2",
-      "items": [
-        {
-          "item_id": "SKU-100",
-          "quantity": 1
-        }
-      ]
+  [
+    {
+      "event": "cart_abandoned",
+      "event_id": "abandon-82f1",
+      "occurred_at": "2026-10-20T12:00:00Z",
+      "cart_id": "m31-c82f1"
+    },
+    {
+      "event": "purchase",
+      "event_id": "purchase-93a2",
+      "occurred_at": "2026-10-21T09:00:00Z",
+      "cart_id": "m31-c82f1",
+      "ecommerce": {
+        "transaction_id": "m31-o93a2",
+        "items": [
+          {
+            "item_id": "SKU-100",
+            "quantity": 1
+          }
+        ]
+      }
     }
-  }
+  ]
 
 Adobe Client Data Layer: |
   [
     {
-      "event": "cart_add",
-      "cart": {
-        "merchantID": "m_31",
-        "cartID": "c_82f1"
+      "event": "cart_abandoned",
+      "eventInfo": {
+        "eventId": "abandon-82f1",
+        "timestamp": "2026-10-20T12:00:00Z"
       },
       "commerce": {
-        "productListAdds": {
+        "cart": {
+          "cartID": "m31-c82f1"
+        },
+        "cartAbandons": {
           "value": 1
         }
-      },
-      "productListItems": [
-        {
-          "SKU": "SKU-100",
-          "quantity": 1
-        }
-      ]
+      }
     },
     {
-      "event": "purchase",
-      "cart": {
-        "merchantID": "m_31",
-        "cartID": "c_82f1"
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "purchase-93a2",
+        "timestamp": "2026-10-21T09:00:00Z"
       },
       "commerce": {
+        "cart": {
+          "cartID": "m31-c82f1"
+        },
         "purchases": {
           "value": 1
         },
         "order": {
-          "purchaseID": "o_93a2"
+          "purchaseID": "m31-o93a2"
         }
       },
       "productListItems": [
@@ -139,285 +151,138 @@ Adobe Client Data Layer: |
   ]
 
 XDM Mapping: |
-  {
-    "eventType": "commerce.purchases",
-    "identityMap": {},
-    "commerce": {
-      "purchases": {
-        "value": 1
-      },
-      "order": {
-        "purchaseID": "o_93a2"
+  [
+    {
+      "_id": "abandon-82f1",
+      "timestamp": "2026-10-20T12:00:00Z",
+      "eventType": "cart_abandoned",
+      "commerce": {
+        "cart": {
+          "cartID": "m31-c82f1"
+        },
+        "cartAbandons": {
+          "value": 1
+        }
       }
     },
-    "productListItems": [
-      {
-        "SKU": "SKU-100",
-        "quantity": 1
-      }
-    ],
-    "_tenant": {
-      "cartContext": {
-        "merchantID": "m_31",
-        "cartID": "c_82f1"
-      }
+    {
+      "_id": "purchase-93a2",
+      "timestamp": "2026-10-21T09:00:00Z",
+      "eventType": "commerce.purchases",
+      "commerce": {
+        "cart": {
+          "cartID": "m31-c82f1"
+        },
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "m31-o93a2"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-100",
+          "quantity": 1
+        }
+      ]
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- BigQuery Standard SQL integration template; not a query over native GA4 tables.
-  -- Bind the three logical relations below to governed backend integration views.
-  -- Browser events alone cannot establish abandonment or the denominator.
-  -- This shared contract applies to both SQL templates. No deployment is asserted.
-  --
-  -- CONFIGURATION CONTRACT
-  -- cart_recovery_config has exactly one validated row:
-  -- abandonment_seconds INT64 > 0, recovery_seconds INT64 > 0,
-  -- arrival_seconds INT64 >= 0, report_lookback_seconds INT64 > 0,
-  -- report_end_lag_seconds INT64 >= 0, reporting_timezone STRING (valid IANA zone),
-  -- restatement_policy STRING = 'recompute_affected_cohorts'. No default durations.
-  -- Upstream validation rejects missing/duplicate rows, nulls, invalid signs,
-  -- invalid timezones and values that overflow timestamp arithmetic.
-  -- abandonment_seconds, recovery_seconds and arrival_seconds govern fact creation.
-  -- Preserve the applied recovery and arrival durations on each abandonment fact.
-  -- Use UTC whole-second timestamps and the same observation second on both platforms.
-  -- Report boundaries are relative to observation time. For local calendar periods,
-  -- resolve boundaries in reporting_timezone into elapsed-second offsets first.
-  --
-  -- FACT CONTRACT
-  -- cart_abandonment_facts: merchant_id STRING, canonical_cart_id STRING,
-  -- abandonment_ts TIMESTAMP, recovery_seconds INT64, arrival_seconds INT64,
-  -- measurement_complete BOOL. Unique key: (merchant_id, canonical_cart_id).
-  -- Keys must be nonempty; timestamps and durations must be nonnull and valid.
-  -- Build facts from complete ordered backend cart history, not a reporting-window scan.
-  -- Resolve merged, restored and checkout identifiers into one merchant-scoped lifecycle.
-  -- Freeze its first abandonment at inactivity expiry while the cart is nonempty,
-  -- with no accepted, payment-confirmed order at or before expiry. Re-entry cannot reset it.
-  -- Exclude emptied carts and test, bot or confirmed fraud activity.
-  -- Deduplicate source deliveries by stable source keys. Order simultaneous updates
-  -- by authoritative sequence and event ID; quarantine unresolved conflicts.
-  --
-  -- completed_order_facts: merchant_id STRING, transaction_id STRING,
-  -- canonical_cart_id STRING, purchase_ts TIMESTAMP.
-  -- Unique key: (merchant_id, transaction_id); keys and timestamps are nonnull.
-  -- Each accepted, payment-confirmed production order links to at most one canonical cart.
-  -- Deduplicate by merchant/order key and authoritative acceptance time.
-  -- Require explicit commerce lineage; customer or device identity alone is insufficient.
-  -- Exclude test, bot and confirmed fraud orders. Partial basket purchases and changed
-  -- prices qualify. Legitimate later refunds or cancellations retain completion.
-  -- Read orders through every selected recovery deadline.
-  --
-  -- COVERAGE, PRIVACY AND INTERPRETATION
-  -- measurement_complete is true only with complete lifecycle and order-link coverage
-  -- through the recovery deadline. No linked order then means observed non-recovery.
-  -- Missing linkage is unknown coverage. False/null candidate coverage suppresses output.
-  -- Upstream reconciliation must detect absent lifecycle records, missing keys and
-  -- unresolved conflicts and block publication; these SELECT queries cannot detect them.
-  -- Include anonymous and marketing-suppressed carts and purchases with or without contact.
-  -- No campaign touch or attribution model applies; recovery does not establish causation.
-  -- Respect collection permission separately from marketing permission. Keep customer
-  -- linkage in controlled backend systems; send no contact details or contact hashes.
-  -- Opaque cart/order keys are customer-linkable: Restricted sensitivity and pii_flag=true.
-  -- All mapping values are synthetic examples. Payloads are fragments, not complete
-  -- event envelopes. Collection supplies event IDs and timestamps, including XDM _id
-  -- and timestamp. Empty identityMap is intentional; person identity is unnecessary.
-  -- _tenant must be replaced with the declared organization namespace before collection.
-  -- Cart context is custom; commerce purchase and item fields use platform structures.
-  -- This count-based KPI needs no monetary fields. Report sales separately if needed.
-  --
-  -- REPORTING CONTRACT
-  -- Select first abandonment in [report_start, report_end); finalize only after the
-  -- recovery deadline plus arrival allowance. Exclude immature carts from final results.
-  -- Mature-cart results are not estimates for all carts in an unfinished reporting period.
-  -- Segment both populations by frozen abandonment attributes, retaining unknown values.
-  -- Combine disjoint populations by summing counts, then recompute the percentage.
-  -- Recompute affected abandonment cohorts for late data and retain revision history.
-  --
-  -- DETERMINISTIC SYNTHETIC TEST SPECIFICATION (NOT EXECUTED)
-  -- Shared symbols: T is the fixed whole-second test observation instant; S and E are
-  -- report boundaries derived from valid configuration; A is first abandonment;
-  -- R > 0 is configured recovery duration; L >= 0 is arrival allowance; D = A + R.
-  -- Choose S <= A < E and D + L <= T unless a test overrides this.
-  -- Expected tuples below are (eligible carts, carts with orders, status, percentage).
-  -- F = 'final_mature_carts'; I = 'incomplete_coverage'. Each case is independent.
-  -- 1. No facts: (0,0,F,NULL). One complete cart, no order: (1,0,F,0).
-  -- 2. Four complete carts; two distinct orders linked to only one cart in (A,D]:
-  --    (4,1,F,25). Duplicate deliveries of either order leave this unchanged.
-  -- 3. One cart with an order at D: (1,1,F,100); only an order at D+1 second: (1,0,F,0).
-  -- 4. Empty cart, order before inactivity expiry, or order exactly at expiry:
-  --    each produces no abandonment fact upstream, hence (0,0,F,NULL).
-  --    A malformed abandonment fact with a purchase at A must fail upstream validation;
-  --    the SQL join itself never credits a purchase at A.
-  -- 5. Restored/merged aliases of one lifecycle produce one fact; one linked order:
-  --    (1,1,F,100). Re-entry leaves A and D unchanged; an order after D remains uncredited.
-  -- 6. Two merchants share the same cart ID; an order belongs only to the first:
-  --    (2,1,F,50). One order linked to two carts fails upstream uniqueness validation.
-  -- 7. A customer/device-only match cannot credit a cart. With complete authoritative
-  --    linkage proving no matching cart order: (1,0,F,0); unavailable linkage: NULLs/I.
-  -- 8. Mature cart at S: (1,0,F,0); cart at E: (0,0,F,NULL).
-  --    At T=D+L-1 second: (0,0,F,NULL); at T=D+L: (1,0,F,0), with no orders.
-  -- 9. One candidate with false or null measurement_complete:
-  --    (NULL,NULL,I,NULL), even if an apparent linked order exists.
-  --    An absent lifecycle or missing key must block publication upstream, not pass as zero.
-  -- 10. Changing only marketing contact, suppression or shopper identification leaves
-  --     all counts unchanged. Collection restrictions must be reflected in coverage.
-  -- 11. Test, bot and fraud carts produce no facts. Test/bot/fraud orders do not credit
-  --     an otherwise valid cart: (1,0,F,0). A valid partial purchase with changed prices:
-  --     (1,1,F,100); a later legitimate refund or cancellation leaves it unchanged.
-  --     Unresolved lifecycle conflicts block publication upstream.
-  -- 12. Disjoint groups with 1/2 and 1/8 yield (10,2,F,20), not an average of percentages.
-  --     Later segment changes leave the original segment assignment unchanged.
-  --     A late qualifying order changes its original cohort from (1,0,F,0) to (1,1,F,100).
-  -- 13. Reject missing, duplicate or null configuration; zero inactivity/recovery/lookback;
-  --     negative durations or end lag; invalid timezone; and arithmetic overflow.
-  --     Zero arrival allowance and zero end lag are valid.
-  -- Run these cases against both integrations with identical T, boundaries and facts.
-  -- Require identical counts/status and percentage difference <= 0.000001.
-  WITH bounds AS (
-    SELECT
-      TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), SECOND) AS observation_ts,
-      report_lookback_seconds,
-      report_end_lag_seconds
-    FROM cart_recovery_config
-  ), candidates AS (
-    SELECT
-      c.merchant_id,
-      c.canonical_cart_id,
-      c.abandonment_ts,
-      TIMESTAMP_ADD(c.abandonment_ts, INTERVAL c.recovery_seconds SECOND) AS recovery_end_ts,
-      c.measurement_complete
-    FROM cart_abandonment_facts AS c
-    CROSS JOIN bounds AS b
-    WHERE c.abandonment_ts >= TIMESTAMP_SUB(
-        TIMESTAMP_SUB(b.observation_ts, INTERVAL b.report_end_lag_seconds SECOND),
-        INTERVAL b.report_lookback_seconds SECOND)
-      AND c.abandonment_ts < TIMESTAMP_SUB(b.observation_ts, INTERVAL b.report_end_lag_seconds SECOND)
-      AND TIMESTAMP_ADD(
-        TIMESTAMP_ADD(c.abandonment_ts, INTERVAL c.recovery_seconds SECOND),
-        INTERVAL c.arrival_seconds SECOND) <= b.observation_ts
-  ), outcomes AS (
-    SELECT
-      c.merchant_id,
-      c.canonical_cart_id,
-      c.measurement_complete,
-      MAX(IF(o.transaction_id IS NOT NULL, 1, 0)) AS has_order
-    FROM candidates AS c
-    LEFT JOIN completed_order_facts AS o
-      ON o.merchant_id = c.merchant_id
-      AND o.canonical_cart_id = c.canonical_cart_id
-      AND o.purchase_ts > c.abandonment_ts
-      AND o.purchase_ts <= c.recovery_end_ts
-    GROUP BY c.merchant_id, c.canonical_cart_id, c.measurement_complete
-  ), totals AS (
-    SELECT
-      COUNT(*) AS abandoned_carts,
-      COALESCE(SUM(has_order), 0) AS carts_with_orders,
-      COUNTIF(measurement_complete IS NULL OR NOT measurement_complete) AS incomplete_carts
-    FROM outcomes
+  -- Bind UTC report bounds and a positive whole-second recovery duration.
+  -- Require globally unique cart and order IDs, one first abandonment per cart and one cart per order.
+  -- Source excludes test, bot and known fraudulent activity at occurrence. Retries preserve the original facts.
+  WITH received AS (
+    SELECT event_name, ecommerce.transaction_id AS transaction_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'cart_id') AS cart_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at
+    FROM `project.analytics.events_*`
+    WHERE _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+      AND event_name IN ('cart_abandoned', 'purchase')
+  ), actions AS (
+    SELECT event_id, event_name, cart_id, transaction_id, occurred_at
+    FROM received
+    WHERE occurred_at >= @report_start AND occurred_at < @report_end
+      AND NULLIF(TRIM(cart_id), '') IS NOT NULL AND NULLIF(TRIM(event_id), '') IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY occurred_at) = 1
+  ), abandoned AS (
+    SELECT cart_id, MIN(occurred_at) AS abandoned_at
+    FROM actions WHERE event_name = 'cart_abandoned'
+    GROUP BY cart_id
+    HAVING TIMESTAMP_ADD(MIN(occurred_at), INTERVAL @recovery_seconds SECOND) < @report_end
+  ), orders AS (
+    SELECT cart_id, transaction_id, occurred_at AS purchased_at
+    FROM actions WHERE event_name = 'purchase' AND NULLIF(TRIM(transaction_id), '') IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY occurred_at) = 1
   )
-  SELECT
-    IF(incomplete_carts > 0, 'incomplete_coverage', 'final_mature_carts') AS result_status,
-    IF(incomplete_carts = 0, abandoned_carts, NULL) AS abandoned_carts,
-    IF(incomplete_carts = 0, carts_with_orders, NULL) AS abandoned_carts_with_orders,
-    IF(incomplete_carts = 0, 100.0 * SAFE_DIVIDE(carts_with_orders, abandoned_carts), NULL) AS abandoned_cart_recovery_rate_pct
-  FROM totals;
+  SELECT 100.0 * SAFE_DIVIDE(COUNT(DISTINCT o.cart_id), COUNT(DISTINCT a.cart_id)) AS abandoned_cart_recovery_rate_pct
+  FROM abandoned a
+  LEFT JOIN orders o ON o.cart_id = a.cart_id
+    AND o.purchased_at > a.abandoned_at
+    AND o.purchased_at <= TIMESTAMP_ADD(a.abandoned_at, INTERVAL @recovery_seconds SECOND)
 
 AEP Query Service SQL: |
-  -- AEP Query Service read-only integration template.
-  -- Bind cart_recovery_config, cart_abandonment_facts and completed_order_facts to
-  -- integrated datasets implementing the shared contract and synthetic tests in ga4_sql.
-  -- These are logical integration relations, not native AEP recovery datasets.
-  -- The shared upstream validation, lifecycle, coverage, privacy and reporting rules
-  -- are mandatory. This query does not detect missing lifecycle records or validate
-  -- configuration uniqueness. Neither template nor its tests has been executed here.
-  --
-  -- AEP field types:
-  -- cart_recovery_config: abandonment_seconds, recovery_seconds, arrival_seconds,
-  -- report_lookback_seconds, report_end_lag_seconds BIGINT;
-  -- reporting_timezone, restatement_policy STRING. Exactly one validated row.
-  -- cart_abandonment_facts: merchant_id, canonical_cart_id STRING;
-  -- abandonment_ts TIMESTAMP; recovery_seconds, arrival_seconds BIGINT;
-  -- measurement_complete BOOLEAN. Unique nonnull merchant/cart key.
-  -- completed_order_facts: merchant_id, transaction_id, canonical_cart_id STRING;
-  -- purchase_ts TIMESTAMP. Unique nonnull merchant/order key; one cart per order.
-  -- Session timezone must be UTC; input timestamps have whole-second resolution.
-  -- Match BigQuery's observation second and resolved report boundaries for parity.
-  WITH bounds AS (
-    SELECT
-      unix_timestamp(current_timestamp()) AS observation_epoch,
-      report_lookback_seconds,
-      report_end_lag_seconds
-    FROM cart_recovery_config
-  ), candidates AS (
-    SELECT
-      c.merchant_id,
-      c.canonical_cart_id,
-      c.abandonment_ts,
-      CAST(from_unixtime(unix_timestamp(c.abandonment_ts) + c.recovery_seconds) AS TIMESTAMP) AS recovery_end_ts,
-      c.measurement_complete
-    FROM cart_abandonment_facts c
-    CROSS JOIN bounds b
-    WHERE c.abandonment_ts >= CAST(from_unixtime(
-        b.observation_epoch - b.report_end_lag_seconds - b.report_lookback_seconds) AS TIMESTAMP)
-      AND c.abandonment_ts < CAST(from_unixtime(
-        b.observation_epoch - b.report_end_lag_seconds) AS TIMESTAMP)
-      AND unix_timestamp(c.abandonment_ts) + c.recovery_seconds + c.arrival_seconds <= b.observation_epoch
-  ), outcomes AS (
-    SELECT
-      c.merchant_id,
-      c.canonical_cart_id,
-      c.measurement_complete,
-      MAX(CASE WHEN o.transaction_id IS NOT NULL THEN 1 ELSE 0 END) AS has_order
-    FROM candidates c
-    LEFT JOIN completed_order_facts o
-      ON o.merchant_id = c.merchant_id
-      AND o.canonical_cart_id = c.canonical_cart_id
-      AND o.purchase_ts > c.abandonment_ts
-      AND o.purchase_ts <= c.recovery_end_ts
-    GROUP BY c.merchant_id, c.canonical_cart_id, c.measurement_complete
-  ), totals AS (
-    SELECT
-      COUNT(*) AS abandoned_carts,
-      COALESCE(SUM(has_order), 0) AS carts_with_orders,
-      COALESCE(SUM(CASE WHEN measurement_complete = true THEN 0 ELSE 1 END), 0) AS incomplete_carts
-    FROM outcomes
+  -- Configure drop_system_columns=false and UTC. Bind report_end_ms to the report end in epoch milliseconds.
+  -- Require a positive whole-second recovery duration, globally unique cart and order IDs and one cart per order.
+  -- Source emits one first abandonment per cart, excludes test, bot and known fraud, and preserves facts on retries.
+  WITH received AS (
+    SELECT _id AS event_id, eventType, timestamp AS occurred_at,
+      commerce.cart.cartID AS cart_id, commerce.order.purchaseID AS transaction_id
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE _acp_system_metadata.ingestTime < {{report_end_ms}}
+      AND eventType IN ('cart_abandoned', 'commerce.purchases')
+      AND timestamp >= CAST('{{report_start}}' AS TIMESTAMP)
+      AND timestamp < CAST('{{report_end}}' AS TIMESTAMP)
+  ), ranked AS (
+    SELECT event_id, eventType, cart_id, transaction_id, occurred_at,
+      ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY occurred_at) AS event_rank
+    FROM received
+    WHERE NULLIF(TRIM(cart_id), '') IS NOT NULL AND NULLIF(TRIM(event_id), '') IS NOT NULL
+  ), abandoned AS (
+    SELECT cart_id, MIN(occurred_at) AS abandoned_at
+    FROM ranked WHERE eventType = 'cart_abandoned' AND event_rank = 1
+    GROUP BY cart_id
+    HAVING MIN(occurred_at) + INTERVAL '{{recovery_seconds}}' SECOND < CAST('{{report_end}}' AS TIMESTAMP)
+  ), orders AS (
+    SELECT cart_id, transaction_id, occurred_at AS purchased_at,
+      ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY occurred_at) AS order_rank
+    FROM ranked
+    WHERE eventType = 'commerce.purchases' AND event_rank = 1 AND NULLIF(TRIM(transaction_id), '') IS NOT NULL
   )
-  SELECT
-    CASE WHEN incomplete_carts > 0 THEN 'incomplete_coverage' ELSE 'final_mature_carts' END AS result_status,
-    CASE WHEN incomplete_carts = 0 THEN abandoned_carts ELSE NULL END AS abandoned_carts,
-    CASE WHEN incomplete_carts = 0 THEN carts_with_orders ELSE NULL END AS abandoned_carts_with_orders,
-    CASE WHEN incomplete_carts = 0 THEN 100.0 * carts_with_orders / NULLIF(abandoned_carts, 0) ELSE NULL END AS abandoned_cart_recovery_rate_pct
-  FROM totals;
+  SELECT 100.0 * COUNT(DISTINCT o.cart_id) / NULLIF(COUNT(DISTINCT a.cart_id), 0) AS abandoned_cart_recovery_rate_pct
+  FROM abandoned a
+  LEFT JOIN orders o ON o.cart_id = a.cart_id AND o.order_rank = 1
+    AND o.purchased_at > a.abandoned_at
+    AND o.purchased_at <= a.abandoned_at + INTERVAL '{{recovery_seconds}}' SECOND
 
 Calculation Notes: |
-  1️⃣ Count each merchant's cart lifecycle once; resolve merged, restored and checkout links before identifying first abandonment.
-  2️⃣ Abandonment starts when the chosen inactivity limit expires for a nonempty cart with no completed order.
-  3️⃣ Count a cart once when a linked order occurs after abandonment and by its recovery deadline; credit each order to one cart.
-  4️⃣ Set inactivity, recovery and data-arrival periods as business rules; preserve the rules applied to each cart.
-  5️⃣ Finalize after recovery and data-arrival periods end. Report by abandonment date; exclude immature carts from final results.
-  6️⃣ Include anonymous and marketing-suppressed carts. Incomplete history or order linkage requires coverage reporting and suppression.
-  7️⃣ Exclude test, bot and fraud activity. Later legitimate refunds retain completion. Return null for no carts; combine rates from counts.
+  1️⃣ Count each cart first abandoned in the period once its configured recovery deadline falls before period end.
+  2️⃣ Count a cart once if it led to a confirmed order after abandonment and by its recovery deadline.
+  3️⃣ Use events received by each analytics platform before the reporting period ended. Delivery delays can change coverage.
+  4️⃣ Each W3 event uses its own digitalData.user and digitalData.product snapshots at the time of the action.
+  5️⃣ Return null when no abandoned carts qualify.
 
 Business Use Case: |
-  1️⃣ Track how often abandoned shopping carts lead to completed orders.
-  2️⃣ Compare results by cart size and checkout stage to prioritize improvements.
-  3️⃣ Review recovery alongside sales and incentive costs.
+  1️⃣ Marketing teams investigate falling recovery rates before changing reminder timing or incentives.
+  2️⃣ E-commerce teams compare recovery by abandonment date to decide whether to improve cart restoration.
 
 Dependencies:
-  Events: [add-to-cart, remove-from-cart, checkout-initiation, purchase]
-  Dimensions: [transaction-id, checkout-step, cart-size-band, device-category, customer-segment]
+  Events: [purchase]
+  Dimensions: [cart-id, transaction-id]
 
-Source Data: Commerce cart history and completed orders, with links between carts and orders
+Source Data: [Order Management, Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  Abandonment date; Checkout stage at abandonment; Cart size at abandonment; Device category at abandonment; Customer segment at abandonment
+Report Attributes: [Abandonment date, Cart ID]
 
-Dashboard Usage: [Cart and checkout performance, Abandoned demand recovery, Recovery trends by customer group]
+Recommended Reporting Views: [Cart Recovery Trends, Abandoned Cart Performance]
 
 Segment Eligibility: |
-  Compare carts by checkout stage, cart size, device or customer group recorded at abandonment. Include carts with and without later orders in each group, retain unknown values, and use the same recovery rules.
+  Cart ID EXISTS
 
-Related KPIs: [cart-abandonment-rate, cart-conversion-rate, email-click-to-purchase-conversion-rate]
+Related KPIs: [cart-abandonment-rate, cart-to-purchase-rate, average-abandoned-cart-value]
 
 Data Sensitivity: Restricted
 
@@ -425,11 +290,15 @@ Contains PII: Yes
 
 Status: draft
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
-Created At: 2026-10-15T07:40:40.873+00:00
+Created At: 2026-10-28T17:52:39.93+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-10-15T07:40:44.402+00:00
+Last Modified At: 2026-12-18T23:09:03.241+00:00
 
