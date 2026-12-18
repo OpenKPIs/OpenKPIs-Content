@@ -1,0 +1,196 @@
+# Dimension: Product Variant
+# Generated: 2026-12-18T13:05:49.473Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Dimension Name: Product Variant
+
+
+Description: |
+  The version of the main product shown on its detail page, such as navy in medium. It helps merchandising teams compare which versions shoppers view.
+
+Category: Engagement
+
+Tags: [merchandising, product variants, product detail views]
+
+Industry: [E-commerce, Retail]
+
+Business Criticality: Medium
+
+Journey / Navigation Area: [Product Experience]
+
+Owning Function: Merchandising
+
+Scope: Product
+
+Measurement Channels: [Web]
+
+Data Type: string
+
+
+GA4 Event: |
+  view_item — records the main product variant shown on the detail page
+
+Adobe Event: |
+  commerce.productViews — records the main product variant shown on the detail page
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "product_detail_viewed",
+            "eventId": "evt-pdv-7a6b82e3",
+            "timeStamp": "2026-11-20T15:30:00Z"
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "sku": "TEE-NAVY-M"
+          },
+          "attributes": {
+            "productVariant": "Navy, Medium"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "view_item",
+      "event_id": "evt-pdv-7a6b82e3",
+      "occurred_at": "2026-11-20T15:30:00Z",
+      "ecommerce": {
+        "items": [
+          {
+            "item_id": "TEE-NAVY-M",
+            "item_variant": "Navy, Medium"
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "commerce.productViews",
+      "eventInfo": {
+        "eventId": "evt-pdv-7a6b82e3",
+        "timestamp": "2026-11-20T15:30:00Z"
+      },
+      "data": {
+        "productVariant": "Navy, Medium"
+      },
+      "commerce": {
+        "productViews": {
+          "value": 1
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "TEE-NAVY-M"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "evt-pdv-7a6b82e3",
+      "timestamp": "2026-11-20T15:30:00Z",
+      "eventType": "commerce.productViews",
+      "commerce": {
+        "productViews": {
+          "value": 1
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "TEE-NAVY-M"
+        }
+      ],
+      "_openkpis": {
+        "productVariant": "Navy, Medium"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  -- Use daily export shards and bind report_start and report_end as UTC timestamps.
+  -- The suffix upper bound allows a one-day buffer for the property time zone.
+  WITH eligible_views AS (
+    SELECT
+      items[SAFE_OFFSET(0)] AS focal_item,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'view_item'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, focal_item.item_id AS product_sku, focal_item.item_variant AS product_variant
+  FROM eligible_views
+  WHERE occurred_at >= @report_start AND occurred_at < @report_end
+    AND NULLIF(event_id, '') IS NOT NULL
+    AND NULLIF(focal_item.item_id, '') IS NOT NULL
+
+AEP Query Service SQL: |
+  -- Use the custom XDM dataset profile and configure drop_system_columns=false before running this query.
+  -- Bind UTC timestamps and pass the same report end in epoch milliseconds for the ingestion cutoff.
+  WITH eligible_views AS (
+    SELECT _id AS event_id, productListItems[0] AS focal_item,
+      _openkpis.productVariant AS product_variant
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'commerce.productViews'
+      AND timestamp >= $report_start AND timestamp < $report_end
+      AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+  )
+  SELECT DISTINCT event_id, focal_item.SKU AS product_sku, product_variant
+  FROM eligible_views
+  WHERE NULLIF(event_id, '') IS NOT NULL
+    AND NULLIF(focal_item.SKU, '') IS NOT NULL
+
+Calculation Notes: |
+  1️⃣ Use the first product in each view payload as the main product and return its variant unchanged.
+  2️⃣ Include views from the report start up to, but excluding, the report end, using the original view time.
+  3️⃣ Include only events received by each analytics platform before the reporting period ended.
+  4️⃣ Exclude views without an event ID or main product SKU.
+  5️⃣ Keep one row per view. Retries must reuse the unique event ID and the original product details.
+
+Business Use Case: |
+  1️⃣ Merchandising teams compare views by variant to decide which colors and sizes to feature on product pages.
+
+
+Source Data: [Product Information, Digital Analytics]
+
+Report Attributes: [Product Variant, Product SKU]
+
+Segment Eligibility: |
+  Product Variant EXISTS
+
+Related Dimensions: [product-sku, product-name]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+
+
+Contributed By: devyendarm
+
+Created At: 2026-12-18T13:05:26.202+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-18T13:05:49+00:00
+
