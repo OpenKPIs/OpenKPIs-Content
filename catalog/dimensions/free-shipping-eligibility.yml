@@ -1,200 +1,192 @@
 # Dimension: Free Shipping Eligibility
-# Generated: 2026-10-11T14:55:04.714Z
+# Generated: 2026-12-19T05:06:34.896Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Dimension Name: Free Shipping Eligibility
+Aliases: [Free Shipping Basis, Free Shipping Qualification, Free Shipping Status]
+
 
 Description: |
-  The basis on which an order qualified for free shipping: Threshold Met, Promotion, Member Benefit or Not Eligible. It records the offer the platform applied; Shipping Tier records service level and speed.
+  Shows whether an order qualified for free shipping at purchase and why. It helps teams compare the reach of spending thresholds, promotions and membership benefits.
 
-Category: Monetization
+Category: Revenue & Monetization
 
-Tags: [dimension, E-commerce: Post-Purchase Logistics & Fulfillment]
+Tags: [free shipping, shipping incentives, promotions, membership benefits]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Checkout
+Journey / Navigation Area: [Checkout, Purchase]
+
+Owning Function: Merchandising
 
 Scope: Event
 
+Measurement Channels: [Backend / API, Mobile App, Web]
+
 Data Type: string
 
-Aggregation Window: Event, Daily, Weekly, Monthly
 
 GA4 Event: |
-  purchase
+  purchase — records free shipping eligibility when the order is confirmed
 
 Adobe Event: |
-  purchase
+  commerce.purchases — records free shipping eligibility when the order is confirmed
 
 W3 Data Layer: |
   {
-    "transaction": {
-      "transactionID": "txn-1",
-      "total": {
-        "basePrice": 100,
-        "currency": "USD",
-        "shipping": 0,
-        "shippingMethod": "Standard",
-        "transactionTotal": 100
-      },
-      "attributes": {
-        "freeShippingEligibility": "Threshold Met"
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "purchase-ORD12345",
+            "timeStamp": "2026-10-29T12:00:00Z"
+          }
+        }
+      ],
+      "transaction": {
+        "transactionID": "ORD12345",
+        "attributes": {
+          "freeShippingEligibility": "Threshold Met"
+        },
+        "item": [
+          {
+            "productInfo": {
+              "productID": "SKU123"
+            }
+          }
+        ]
       }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "purchase",
-    "ecommerce": {
-      "transaction_id": "txn-1",
-      "value": 100,
-      "currency": "USD",
-      "shipping": 0,
-      "shipping_tier": "Standard",
-      "items": [
-        {
-          "item_id": "SKU-1",
-          "item_name": "item",
-          "price": 100,
-          "quantity": 1
-        }
-      ]
-    },
-    "free_shipping_eligibility": "Threshold Met"
-  }
+  [
+    {
+      "event": "purchase",
+      "event_id": "purchase-ORD12345",
+      "occurred_at": "2026-10-29T12:00:00Z",
+      "free_shipping_eligibility": "Threshold Met",
+      "ecommerce": {
+        "transaction_id": "ORD12345",
+        "items": [
+          {
+            "item_id": "SKU123"
+          }
+        ]
+      }
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "purchase",
-    "xdm": {
+  [
+    {
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "purchase-ORD12345",
+        "timestamp": "2026-10-29T12:00:00Z",
+        "transactionId": "ORD12345",
+        "freeShippingEligibility": "Threshold Met"
+      },
+      "commerce": {
+        "purchases": {
+          "value": 1
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU123"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "purchase-ORD12345",
+      "timestamp": "2026-10-29T12:00:00Z",
+      "eventType": "commerce.purchases",
       "commerce": {
         "purchases": {
           "value": 1
         },
         "order": {
-          "purchaseID": "txn-1",
-          "currencyCode": "USD",
-          "priceTotal": 100
+          "purchaseID": "ORD12345"
         }
       },
       "productListItems": [
         {
-          "SKU": "SKU-1",
-          "quantity": 1,
-          "priceTotal": 100
+          "SKU": "SKU123"
         }
       ],
-      "_tenantId": {
+      "_openkpis": {
         "freeShippingEligibility": "Threshold Met"
       }
     }
-  }
-
-XDM Mapping: |
-  {
-    "commerce": {
-      "purchases": {
-        "value": 1
-      },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
-      }
-    },
-    "_tenantId": {
-      "freeShippingEligibility": "Threshold Met"
-    }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- One value per order: the free_shipping_eligibility sent on the first purchase hit of each transaction_id (refunds never rewrite it)
-  WITH orders AS (
+  WITH purchases AS (
     SELECT
       ecommerce.transaction_id AS transaction_id,
-      COALESCE(NULLIF(TRIM((SELECT ep.value.string_value FROM UNNEST(event_params) AS ep WHERE ep.key = 'free_shipping_eligibility')), ''), '(not set)') AS free_shipping_eligibility
-    FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-      AND event_name = 'purchase'
-      AND ecommerce.transaction_id IS NOT NULL
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY ecommerce.transaction_id ORDER BY event_timestamp) = 1
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS occurred_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'free_shipping_eligibility') AS free_shipping_eligibility
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  -- Orders by free shipping basis
-  SELECT
-    free_shipping_eligibility,
-    COUNT(*) AS orders
-  FROM orders
-  GROUP BY free_shipping_eligibility
-  ORDER BY orders DESC;
+  SELECT DISTINCT transaction_id, event_id, occurred_at, free_shipping_eligibility
+  FROM purchases
+  WHERE occurred_at >= @report_start
+    AND occurred_at < @report_end
+    AND transaction_id IS NOT NULL AND transaction_id <> ''
+    AND event_id IS NOT NULL AND event_id <> ''
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Relative reporting window: last 90 complete days
-  WITH params AS (
-    SELECT date_sub(current_date(), 90) AS start_date,
-           date_sub(current_date(), 1) AS end_date
-  ),
-  -- One value per order: the freeShippingEligibility sent on the first purchase hit of each purchaseID (refunds never rewrite it)
-  orders AS (
-    SELECT
-      commerce.order.purchaseID AS transaction_id,
-      COALESCE(NULLIF(TRIM(MIN_BY(_tenantId.freeShippingEligibility, timestamp)), ''), '(not set)') AS free_shipping_eligibility
-    FROM aep_web_events_dataset, params
-    WHERE commerce.purchases.value > 0
-      AND commerce.order.purchaseID IS NOT NULL
-      AND to_date(timestamp) BETWEEN params.start_date AND params.end_date
-    GROUP BY commerce.order.purchaseID
-  )
-  -- Orders by free shipping basis
-  SELECT
-    free_shipping_eligibility,
-    COUNT(*) AS orders
-  FROM orders
-  GROUP BY free_shipping_eligibility
-  ORDER BY orders DESC;
+  -- Set drop_system_columns=false and bind REPORT_END_MS to the UTC report end in epoch milliseconds.
+  SELECT DISTINCT
+    commerce.order.purchaseID AS transaction_id,
+    _id AS event_id,
+    timestamp AS occurred_at,
+    _openkpis.freeShippingEligibility AS free_shipping_eligibility
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.purchases'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_MS}}
+    AND timestamp >= CAST('{{REPORT_START}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END}}' AS TIMESTAMP)
+    AND commerce.order.purchaseID IS NOT NULL AND commerce.order.purchaseID <> ''
+    AND _id IS NOT NULL AND _id <> ''
 
 Calculation Notes: |
-  1️⃣ Source: the shipping rule the commerce platform applied at order placement, sent on purchase. Never infer it from shipping = 0 alone.
-  2️⃣ Values: Threshold Met, Promotion, Member Benefit, Not Eligible, Not Applicable, (not set). One value per order.
-  3️⃣ Several rules apply: record the one the platform applied; if it reports more than one, use Promotion, then Member Benefit, then Threshold Met.
-  4️⃣ Threshold Met follows the subtotal the platform evaluates, usually after discounts and before tax and shipping. Use the same basis in reports.
-  5️⃣ Eligibility, not choice: an eligible order upgraded to a paid express tier keeps its basis; the upgrade shows in Shipping Tier and shipping value.
-  6️⃣ Pickup (BOPIS, curbside) and digital-only orders have no shipment: Not Applicable, never Not Eligible.
-  7️⃣ Fixed at purchase: a refund or cancellation that drops an order below the threshold never changes it. Reconcile with platform shipping lines.
+  1️⃣ Require one unchanged purchase record and stable event ID per globally unique transaction ID.
+  2️⃣ Keep the platform’s assigned basis at confirmation, even when the buyer upgrades to paid shipping.
+  3️⃣ Only if several bases are assigned, use Promotion first, then Member Benefit, then Threshold Met.
+  4️⃣ Use Not Applicable for orders without a shipment and Not Eligible for shipments with no qualifying offer.
+  5️⃣ Include purchases confirmed in the period and received by each analytics platform before the period ended.
 
 Business Use Case: |
-  1️⃣ Finance: at month end, totals shipping cost absorbed by basis and flags the basis whose cost outgrows its margin.
-  2️⃣ Merchandising: when Threshold Met orders bunch just above the threshold, tests raising it by one price step.
-  3️⃣ Marketing: after a free-shipping promotion, compares Promotion order AOV and conversion to baseline before rerunning it.
-  4️⃣ Loyalty team: tracks Member Benefit order share and revenue to justify the paid membership's shipping perk.
+  1️⃣ Merchandising tests a lower spending threshold when few orders qualify through spending.
+  2️⃣ Marketing reviews promotion rules when fewer orders qualify than expected during a campaign.
+  3️⃣ Loyalty teams review membership rules when the share of orders qualifying through membership falls.
 
 Dependencies:
   Events: [purchase]
-  Dimensions: [transaction-id, shipping-tier]
+  Dimensions: [transaction-id]
 
-Source Data: Digital Analytics (GA4) + Commerce Platform Orders (Shopify / Salesforce Commerce Cloud / Adobe Commerce)
+Source Data: [Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  Shipping Tier; Fulfillment Method; Coupon Code; Loyalty Member Status; Device Category; Country
-
-Dashboard Usage: [Shipping Cost & Free Shipping Performance, Promotion Performance, Checkout & Order Economics]
+Report Attributes: [Transaction ID, Free Shipping Eligibility, Purchase Date]
 
 Segment Eligibility: |
-  true
+  Free Shipping Eligibility IN ("Threshold Met", "Promotion", "Member Benefit")
 
-Related Dimensions: [shipping-tier, shipment-mode, fulfillment-method, coupon-code, loyalty-member-status, price-band]
+Related Dimensions: [shipping-tier, fulfillment-method, loyalty-member-status]
 
 
 Data Sensitivity: Internal
@@ -203,11 +195,15 @@ Contains PII: No
 
 Status: published
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
 Created At: 2026-10-11T13:26:02.57+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T14:55:04.281+00:00
+Last Modified At: 2026-12-19T05:06:34.008+00:00
 
