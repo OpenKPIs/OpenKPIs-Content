@@ -1,35 +1,43 @@
 # Event: Order Modification Request
-# Generated: 2026-10-15T08:43:29.836Z
+# Generated: 2026-12-19T04:05:38.058Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Event Name: Order Modification Request
-Event Serialization: Count distinct source_namespace + modification_id; use the latest record_revision for corrected reporting.
+Aliases: [Order Edit Request, Order Change Request, Post-Purchase Order Edit Request]
+
+Event Serialization: One per decided order modification request
 
 Description: |
-  Records acceptance or rejection of a request to change items in a placed order, helping teams understand editing demand and barriers. Approval does not necessarily mean the change was applied.
+  Records whether a request to change items in a placed order was accepted or rejected. Acceptance does not guarantee that the change was applied.
 
-Category: Operations
+Category: Operational Efficiency
 
-Tags: [Order Management, Post-Purchase, Order Editing]
+Tags: [Order management, Post-purchase, Order editing]
 
-Industry: E-commerce, Retail
+Industry: [E-commerce, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Post-Purchase Order Management
+Journey / Navigation Area: [Customer Service, Post-Purchase]
+
+Owning Function: Order Management
 
 Scope: Event
 
-Event Type: custom
+Measurement Channels: [Call Center / Support, Backend / API, Mobile App, Web]
 
-Aggregation Window: Event, Daily, Weekly, Monthly
+GA4 Collection Classification: Custom
+
+Adobe XDM Classification: Custom XDM
+
+Trigger Condition: WHEN the order management system records a final acceptance or rejection of an item change request for a placed order, THEN emit order_modification_request.
 
 GA4 Event: |
-  Collect custom event order_modification_request. Explicitly map scalar parameters; encode applied_at_decision as 1/0. Register decision, request_channel and rejection_reason as event-scoped custom dimensions when needed. Keep IDs for export joins. requested_changes is tag input only: omit the object array from collection and join commerce details by source_namespace and modification_id. Preserve decision_time; backdate only within supported limits. Use no ecommerce object. Native counts and dimensions may include duplicate deliveries or stale initial snapshots; corrected reporting requires the canonical source.
+  order_modification_request
 
 Adobe Event: |
-  Listen for order_modification_request in Adobe Client Data Layer. Allocate an available Analytics custom counter and map scalars to configured variables, or configure Web SDK collection. A layer push alone sends no analytics. Declare an XDM field group under the organization's tenant namespace; _openkpis illustrates that namespace and must be adapted before ingestion. requested_changes is an object array: type, line_id, old_sku, old_variant, new_sku and new_variant are strings; before_qty and after_qty are nonnegative integers. Types are add, remove, quantity and variant; absent identities use empty strings and absent quantities use zero. _id uses length-prefixed namespace and request ID; timestamp equals decision_time. An Analytics counter cannot retain operation detail, and XDM _id alone does not serialize Analytics events.
+  order_modification_request
 
 W3 Data Layer: |
   {
@@ -37,188 +45,102 @@ W3 Data Layer: |
       "event": [
         {
           "eventInfo": {
-            "eventName": "order_modification_request"
+            "eventName": "order_modification_request",
+            "eventId": "retail-mod-1042",
+            "timeStamp": "2026-10-15T08:00:00Z"
           },
           "attributes": {
-            "source_namespace": "retail",
-            "modification_id": "mod-1",
-            "transaction_id": "txn-1",
-            "record_revision": 1,
-            "decision_time": "2026-10-15T08:00:00Z",
-            "decision": "accepted",
-            "request_channel": "web",
-            "requested_changes": [
-              {
-                "type": "quantity",
-                "line_id": "line-1",
-                "old_sku": "SKU-1",
-                "old_variant": "blue",
-                "new_sku": "SKU-1",
-                "new_variant": "blue",
-                "before_qty": 1,
-                "after_qty": 2
-              }
-            ],
-            "currency": "USD",
-            "applied_at_decision": true,
-            "value_delta": 20,
-            "previous_merchandise_total": 100,
-            "revised_merchandise_total": 120,
-            "order_status": "processing"
+            "decision": "rejected",
+            "requestedChangeType": "quantity",
+            "rejectionReason": "edit_window_closed",
+            "requestChannel": "web"
           }
         }
-      ]
+      ],
+      "transaction": {
+        "transactionID": "txn-1042"
+      }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "order_modification_request",
-    "source_namespace": "retail",
-    "modification_id": "mod-1",
-    "transaction_id": "txn-1",
-    "record_revision": 1,
-    "decision_time": "2026-10-15T08:00:00Z",
-    "decision": "accepted",
-    "request_channel": "web",
-    "requested_changes": [
-      {
-        "type": "quantity",
-        "line_id": "line-1",
-        "old_sku": "SKU-1",
-        "old_variant": "blue",
-        "new_sku": "SKU-1",
-        "new_variant": "blue",
-        "before_qty": 1,
-        "after_qty": 2
-      }
-    ],
-    "currency": "USD",
-    "applied_at_decision": 1,
-    "value_delta": 20,
-    "previous_merchandise_total": 100,
-    "revised_merchandise_total": 120,
-    "order_status": "processing"
-  }
+  [
+    {
+      "event": "order_modification_request",
+      "event_id": "retail-mod-1042",
+      "occurred_at": "2026-10-15T08:00:00Z",
+      "transaction_id": "txn-1042",
+      "decision": "rejected",
+      "requested_change_type": "quantity",
+      "rejection_reason": "edit_window_closed",
+      "request_channel": "web"
+    }
+  ]
 
 Adobe Client Data Layer: |
   [
     {
       "event": "order_modification_request",
       "eventInfo": {
-        "source_namespace": "retail",
-        "modification_id": "mod-1",
-        "transaction_id": "txn-1",
-        "record_revision": 1,
-        "decision_time": "2026-10-15T08:00:00Z",
-        "decision": "accepted",
-        "request_channel": "web",
-        "requested_changes": [
-          {
-            "type": "quantity",
-            "line_id": "line-1",
-            "old_sku": "SKU-1",
-            "old_variant": "blue",
-            "new_sku": "SKU-1",
-            "new_variant": "blue",
-            "before_qty": 1,
-            "after_qty": 2
-          }
-        ],
-        "currency": "USD",
-        "applied_at_decision": true,
-        "value_delta": 20,
-        "previous_merchandise_total": 100,
-        "revised_merchandise_total": 120,
-        "order_status": "processing"
+        "eventId": "retail-mod-1042",
+        "timestamp": "2026-10-15T08:00:00Z",
+        "decision": "rejected",
+        "requestedChangeType": "quantity",
+        "rejectionReason": "edit_window_closed",
+        "requestChannel": "web"
+      },
+      "commerce": {
+        "order": {
+          "purchaseID": "txn-1042"
+        }
       }
     }
   ]
 
 XDM Mapping: |
-  {
-    "_id": "6:retail5:mod-1",
-    "timestamp": "2026-10-15T08:00:00Z",
-    "eventType": "order_modification_request",
-    "identityMap": {},
-    "_openkpis": {
-      "orderModification": {
-        "source_namespace": "retail",
-        "modification_id": "mod-1",
-        "transaction_id": "txn-1",
-        "record_revision": 1,
-        "decision_time": "2026-10-15T08:00:00Z",
-        "decision": "accepted",
-        "request_channel": "web",
-        "requested_changes": [
-          {
-            "type": "quantity",
-            "line_id": "line-1",
-            "old_sku": "SKU-1",
-            "old_variant": "blue",
-            "new_sku": "SKU-1",
-            "new_variant": "blue",
-            "before_qty": 1,
-            "after_qty": 2
-          }
-        ],
-        "currency": "USD",
-        "applied_at_decision": true,
-        "value_delta": 20,
-        "previous_merchandise_total": 100,
-        "revised_merchandise_total": 120,
-        "order_status": "processing"
+  [
+    {
+      "_id": "retail-mod-1042",
+      "timestamp": "2026-10-15T08:00:00Z",
+      "eventType": "order_modification_request",
+      "commerce": {
+        "order": {
+          "purchaseID": "txn-1042"
+        }
+      },
+      "_openkpis": {
+        "orderModification": {
+          "decision": "rejected",
+          "requestedChangeType": "quantity",
+          "rejectionReason": "edit_window_closed",
+          "requestChannel": "web"
+        }
       }
     }
-  }
-
-Parameters: |
-  {
-    "source_namespace": "string, required: documented commerce-system namespace scoping order and request IDs.",
-    "modification_id": "string, required: stable request ID; retries reuse it; new requests receive new IDs.",
-    "transaction_id": "string, required: original placed-order ID within source_namespace; never the request deduplication key.",
-    "record_revision": "integer, required: starts at 1; increases for each correction; retries preserve the revision.",
-    "decision_time": "datetime, required: original definitive decision time in UTC; preserve through retries and corrections.",
-    "decision": "string, required: accepted or rejected; exclude pending and partially accepted requests.",
-    "request_channel": "string, required: web, app or agent; require equivalent definitive decision coverage.",
-    "requested_changes": "array, required: proposed operation objects; structure and types are defined in adobe_event.",
-    "currency": "string, required: ISO 4217 order currency; sum deltas separately unless a conversion rule is configured.",
-    "applied_at_decision": "boolean, required: true only for an accepted change confirmed applied at decision time.",
-    "value_delta": "number, required: revised merchandise total minus previous merchandise total if applied; otherwise zero.",
-    "previous_merchandise_total": "number, required if applied: whole-order total before change, after discounts, excluding tax and shipping.",
-    "revised_merchandise_total": "number, required if applied: whole-order total after change, after discounts, excluding tax and shipping.",
-    "rejection_reason": "string, required for rejection: controlled reason code such as already_picked; omit for acceptance.",
-    "order_status": "string, optional: controlled original-order state at decision time."
-  }
+  ]
 
 Calculation Notes: |
-  1️⃣ Count one atomic final decision per request at decision_time, regardless of lines. Exclude opens, drafts, pending and technical failures.
-  2️⃣ Send the initial snapshot only. Retries reuse IDs; quarantine missing IDs. Corrections replace prior revisions without adding counts.
-  3️⃣ Exclude cart edits, cancellations, returns, refunds and delivery-only changes. Removing all items cancels; reversals add no request.
-  4️⃣ Keep each proposed operation and stable line ID, including mixed or rejected changes. Approval does not prove application.
-  5️⃣ Rejected or unapplied requests have zero delta. Later application adds no request; use financial records for later values.
-  6️⃣ Gate delivery on consent and access rules in every channel. Omit customer IDs, personal details and free text; order IDs remain linkable.
-  7️⃣ Use configured edit windows. Browser coverage is incomplete. CEDDL attributes are extensions; canonical records govern corrected reports.
+  1️⃣ Exclude drafts, pending requests, technical failures, cancellations, returns, refunds and delivery-only changes.
+  2️⃣ Classify a request covering several types of item changes as mixed.
+  3️⃣ At final decision, Order Management assigns one stable event ID and saves an immutable request snapshot.
+  4️⃣ Use one sender per destination that reuses the original event ID, decision time and snapshot on retries.
+  5️⃣ Deduplicate by event ID to count each decided request once, regardless of the number of items affected.
 
 Business Use Case: |
-  1️⃣ Identify common reasons customers cannot change placed orders.
-  2️⃣ Compare self-service and assisted requests to improve order editing.
-  3️⃣ Track demand for item additions, removals, quantity changes and variant changes.
+  1️⃣ Order managers review frequent rejection reasons to decide whether to adjust order editing rules.
+  2️⃣ Support teams compare rejection patterns across channels to improve guidance on permitted changes.
+  3️⃣ Product teams use demand by change type to prioritize self-service editing features.
 
 Dependencies:
   Dimensions: [transaction-id]
 
-Source Data: Commerce request decisions and correction history with permitted web, app and assisted-service analytics
+Source Data: [Offline Operational System, Order Management, Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  Requested change; Request decision; Rejection reason; Service channel; Order status
-
-Dashboard Usage: [Post-Purchase Order Operations, Customer Service Contact Drivers]
+Report Attributes: [Request decision, Requested change type, Rejection reason, Request channel]
 
 Segment Eligibility: |
-  Group decided requests by requested change, approval or rejection, rejection reason, service channel or order status. Customer groups require permitted linkage. Compare channels only where decision coverage is comparable.
+  Request Decision EQUALS "rejected"
 
-Related Dimensions: [transaction-id, order-status]
 
 
 
@@ -229,11 +151,15 @@ Contains PII: Yes
 
 Status: draft
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
-Created At: 2026-10-13T09:21:35.474+00:00
+Created At: 2026-12-19T04:05:31.368+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-10-15T08:43:29.236+00:00
+Last Modified At: 2026-12-19T04:05:37.605+00:00
 
