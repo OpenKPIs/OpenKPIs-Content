@@ -1,195 +1,198 @@
 # Dimension: Gift Order
-# Generated: 2026-10-11T14:55:28.313Z
+# Generated: 2026-12-19T05:05:39.982Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Dimension Name: Gift Order
+Aliases: [Gift Flag, Gift Order Flag, Gift Option Selected]
+
 
 Description: |
-  Whether a gift option (gift wrap, gift message or gift receipt) was chosen at checkout, reported per order as true, false or (not set). Gift orders need different packing, pricing display and return handling.
+  Indicates whether a confirmed order includes gift wrapping, a gift message or a gift receipt. It helps fulfillment teams plan special packing and receipt handling.
 
-Category: Operations
+Category: Operational Efficiency
 
-Tags: [dimension, E-commerce: Post-Purchase Logistics & Fulfillment]
+Tags: [gift orders, gift wrapping, checkout, fulfillment]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Checkout
+Journey / Navigation Area: [Checkout, Fulfillment, Purchase]
+
+Owning Function: E-commerce Operations
 
 Scope: Event
 
+Measurement Channels: [Mobile App, Web]
+
 Data Type: string
 
-Aggregation Window: Daily, Weekly, Monthly
 
 GA4 Event: |
-  purchase
+  purchase — records the confirmed gift setting for the order
 
 Adobe Event: |
-  purchase
+  commerce.purchases — records the confirmed gift setting for the order
 
 W3 Data Layer: |
   {
-    "transaction": {
-      "transactionID": "txn-1",
-      "total": {
-        "basePrice": 100,
-        "currency": "USD"
-      },
-      "attributes": {
-        "gift_order": true
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "purchase-ORD12345",
+            "timeStamp": "2026-10-29T12:00:00Z"
+          }
+        }
+      ],
+      "transaction": {
+        "transactionID": "ORD12345",
+        "attributes": {
+          "giftOrder": "true"
+        },
+        "item": [
+          {
+            "productInfo": {
+              "productID": "SKU123"
+            }
+          }
+        ]
       }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "purchase",
-    "ecommerce": {
-      "transaction_id": "txn-1",
-      "value": 100,
-      "currency": "USD",
-      "items": [
-        {
-          "item_id": "SKU-1",
-          "item_name": "item",
-          "price": 100,
-          "quantity": 1
-        }
-      ]
-    },
-    "gift_order": true
-  }
+  [
+    {
+      "event": "purchase",
+      "event_id": "purchase-ORD12345",
+      "occurred_at": "2026-10-29T12:00:00Z",
+      "gift_order": "true",
+      "ecommerce": {
+        "transaction_id": "ORD12345",
+        "items": [
+          {
+            "item_id": "SKU123"
+          }
+        ]
+      }
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "purchase",
-    "commerce": {
-      "purchases": {
-        "value": 1
+  [
+    {
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "purchase-ORD12345",
+        "timestamp": "2026-10-29T12:00:00Z"
       },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
-      }
-    },
-    "_tenantId": {
-      "giftOrder": true
+      "data": {
+        "giftOrder": "true"
+      },
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "ORD12345"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU123"
+        }
+      ]
     }
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "commerce.purchases",
-    "commerce": {
-      "purchases": {
-        "value": 1
+  [
+    {
+      "_id": "purchase-ORD12345",
+      "timestamp": "2026-10-29T12:00:00Z",
+      "eventType": "commerce.purchases",
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "ORD12345"
+        }
       },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
+      "productListItems": [
+        {
+          "SKU": "SKU123"
+        }
+      ],
+      "_openkpis": {
+        "giftOrder": "true"
       }
-    },
-    "_tenantId": {
-      "giftOrder": true
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- One gift_order value per transaction_id: earliest purchase event wins; missing parameter is (not set), never false
-  WITH orders AS (
+  WITH purchases AS (
     SELECT
-      ecommerce.transaction_id,
-      CASE LOWER((SELECT COALESCE(ep.value.string_value, CAST(ep.value.int_value AS STRING)) FROM UNNEST(event_params) ep WHERE ep.key = 'gift_order'))
-        WHEN 'true' THEN 'true'
-        WHEN '1' THEN 'true'
-        WHEN 'false' THEN 'false'
-        WHEN '0' THEN 'false'
-        ELSE '(not set)'
-      END AS gift_order
+      ecommerce.transaction_id AS transaction_id,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS event_id,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'gift_order') AS gift_order,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS confirmed_at
     FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-      AND event_name = 'purchase'
-      AND ecommerce.transaction_id IS NOT NULL
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY ecommerce.transaction_id ORDER BY event_timestamp) = 1
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  -- Orders per gift_order value
-  SELECT
-    gift_order,
-    COUNT(*) AS orders
-  FROM orders
-  GROUP BY gift_order
-  ORDER BY orders DESC;
+  SELECT DISTINCT transaction_id, gift_order
+  FROM purchases
+  WHERE confirmed_at >= @report_start
+    AND confirmed_at < @report_end
+    AND transaction_id IS NOT NULL
+    AND transaction_id <> ''
+    AND event_id IS NOT NULL
+    AND event_id <> ''
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- One gift_order value per purchaseID: earliest purchase event wins; missing field is (not set), never false
-  WITH ranked AS (
-    SELECT
-      commerce.order.purchaseID AS transaction_id,
-      CASE
-        WHEN _tenantId.giftOrder = TRUE THEN 'true'
-        WHEN _tenantId.giftOrder = FALSE THEN 'false'
-        ELSE '(not set)'
-      END AS gift_order,
-      ROW_NUMBER() OVER (PARTITION BY commerce.order.purchaseID ORDER BY timestamp) AS rn
-    FROM your_aep_experience_event_dataset
-    WHERE timestamp >= DATE_SUB(CURRENT_DATE(), 90)
-      AND timestamp < CURRENT_DATE()
-      AND eventType = 'commerce.purchases'
-      AND commerce.order.purchaseID IS NOT NULL
-  ),
-  orders AS (
-    SELECT transaction_id, gift_order FROM ranked WHERE rn = 1
-  )
-  -- Orders per gift_order value
-  SELECT
-    gift_order,
-    COUNT(*) AS orders
-  FROM orders
-  GROUP BY gift_order
-  ORDER BY orders DESC;
+  -- Configure drop_system_columns=false before running this query.
+  SELECT DISTINCT
+    commerce.order.purchaseID AS transaction_id,
+    _openkpis.giftOrder AS gift_order
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.purchases'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND commerce.order.purchaseID IS NOT NULL
+    AND commerce.order.purchaseID <> ''
+    AND _id IS NOT NULL
+    AND _id <> ''
 
 Calculation Notes: |
-  1️⃣ Source: gift_order on the purchase event, one value per transaction_id; true when any gift option is confirmed, otherwise false.
-  2️⃣ Order scope: one line with gift wrap, gift message or gift receipt flags the whole order true; line detail belongs in items[].
-  3️⃣ Values: true, false. A purchase without the parameter is (not set), never false; track its share as a tagging gap.
-  4️⃣ Send the gift setting confirmed at order placement, not a checkbox toggled earlier in checkout. Count each transaction_id once.
-  5️⃣ Flag only: never send gift message text, recipient name or address. Buying a gift card is not a gift order unless a gift option is chosen.
-  6️⃣ Refunds and cancellations inherit the original flag by joining on transaction_id; do not resend gift_order on refund.
-  7️⃣ Gift share peaks in Q4 and before holidays; compare against the same week last year, not the prior month.
+  1️⃣ Require one fixed gift setting per globally unique transaction ID. Prefix local IDs with the storefront ID.
+  2️⃣ Include purchases confirmed from the period start up to, but excluding, the period end.
+  3️⃣ Include only events received by each analytics platform before the reporting period ended.
+  4️⃣ Any gift option on any item makes the order true. A gift card alone does not qualify.
+  5️⃣ Record false when no gift option was chosen. Leave missing settings unset and count each order once.
 
 Business Use Case: |
-  1️⃣ Merchandising: before Q4, sizes gift-wrap stock and gift-set assortment from last year's weekly gift order share.
-  2️⃣ Customer Service: when gift orders return more than non-gift orders, adds an exchange-first gift-receipt return flow.
-  3️⃣ Marketing: when gift order AOV beats non-gift AOV, offers free gift wrap above non-gift AOV in holiday email.
-  4️⃣ Fulfillment: when gift orders miss promised delivery dates near holidays, moves the gift-order cutoff earlier.
+  1️⃣ Fulfillment teams increase gift-wrap supplies when confirmed gift orders rise ahead of holidays.
+  2️⃣ Merchandising teams compare seasonal gift demand to decide which products to offer with gift wrapping.
+  3️⃣ E-commerce teams investigate missing gift settings when their share rises after a checkout release.
 
 Dependencies:
   Events: [purchase]
   Dimensions: [transaction-id]
 
-Source Data: Digital Analytics (GA4 / Adobe Analytics)
+Source Data: [Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  Shipping Tier; Fulfillment Method; Item Category; Device Category; Traffic Source
-
-Dashboard Usage: [Holiday Trading Dashboard, Order Fulfillment Overview, Checkout Options Performance]
+Report Attributes: [Transaction ID, Purchase confirmation date, Product SKU]
 
 Segment Eligibility: |
-  true
+  Gift Order EQUALS "true"
 
-Related Dimensions: [transaction-id, order-status, fulfillment-method, shipping-tier, return-reason, coupon-code]
+Related Dimensions: [fulfillment-method, shipping-tier, checkout-type]
 
 
 Data Sensitivity: Internal
@@ -198,11 +201,15 @@ Contains PII: No
 
 Status: published
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
 Created At: 2026-10-11T13:26:18.473+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T14:55:28.009+00:00
+Last Modified At: 2026-12-19T05:05:39.272+00:00
 
