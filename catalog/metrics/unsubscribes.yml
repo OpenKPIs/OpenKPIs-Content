@@ -1,121 +1,201 @@
 # Metric: Unsubscribes
-# Generated: 2026-10-11T12:55:00.881Z
+# Generated: 2026-12-19T14:08:15.769Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Metric Name: Unsubscribes
-Formula: COUNT(DISTINCT subscriber_id) of ESP marketing-email unsubscribe events, by unsubscribe timestamp in the reporting period
+Aliases: [Email Unsubscribes, Email Opt-Outs, Unsubscribe Count]
+
+Formula: Distinct subscribers who unsubscribe from all marketing emails
 
 Description: |
-  Count of unique subscribers who opt out of marketing email in the period, as recorded by the ESP. Spam complaints and hard bounces are excluded; it is the numerator of unsubscribe rate.
+  Number of distinct subscribers who choose to stop receiving all marketing emails. It shows how many people withdraw permission to receive future email campaigns.
 
-Category: Engagement
+Category: Retention
 
-Tags: [metric, E-commerce: Top-of-Funnel & Marketing Acquisition]
+Tags: [email marketing, subscriber retention, email preferences, marketing consent]
 
-Industry: E-commerce
+Industry: [E-commerce, Other, Automotive, Telecommunications, Travel & Hospitality, Manufacturing, Technology, Media, Finance, Education, Healthcare, SaaS, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Engagement
+Journey / Navigation Area: [Loyalty & Retention]
+
+Owning Function: Marketing
 
 Scope: User
 
+Measurement Channels: [Marketing Messaging, Backend / API, Web]
+
 Measure Type: Counter
 
-Aggregation Window: Daily, Weekly, Monthly
+Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
+GA4 Event: |
+  marketing_email_unsubscribed — confirms a recipient's withdrawal of consent for all marketing emails
 
+Adobe Event: |
+  marketing_email_unsubscribed — confirms a recipient's withdrawal of consent for all marketing emails
 
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "marketing_email_unsubscribed",
+            "eventId": "optout-78421",
+            "timeStamp": "2026-10-16T14:30:00Z"
+          },
+          "attributes": {
+            "unsubscribeMethod": "preference_center"
+          }
+        }
+      ],
+      "user": [
+        {
+          "profile": [
+            {
+              "profileInfo": {
+                "profileID": "sub-8f42c91d"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
 
+GA4 Data Layer: |
+  [
+    {
+      "event": "marketing_email_unsubscribed",
+      "event_id": "optout-78421",
+      "occurred_at": "2026-10-16T14:30:00Z",
+      "shopper_id": "sub-8f42c91d",
+      "unsubscribe_method": "preference_center"
+    }
+  ]
 
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "marketing_email_unsubscribed",
+      "eventInfo": {
+        "eventId": "optout-78421",
+        "timestamp": "2026-10-16T14:30:00Z",
+        "unsubscribeMethod": "preference_center"
+      },
+      "identityMap": {
+        "SubscriberID": [
+          {
+            "id": "sub-8f42c91d",
+            "primary": true
+          }
+        ]
+      }
+    }
+  ]
 
+XDM Mapping: |
+  [
+    {
+      "_id": "optout-78421",
+      "timestamp": "2026-10-16T14:30:00Z",
+      "eventType": "marketing_email_unsubscribed",
+      "identityMap": {
+        "SubscriberID": [
+          {
+            "id": "sub-8f42c91d",
+            "primary": true
+          }
+        ]
+      },
+      "_openkpis": {
+        "unsubscribeMethod": "preference_center"
+      }
+    }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- Unique subscribers with a recipient-initiated global email-marketing opt-out, dated by opt-out time
-  SELECT
-    COUNT(DISTINCT subscriber_id) AS unsubscribes
-  FROM `your-project.esp.email_subscription_events`
-  WHERE DATE(unsubscribed_at) BETWEEN start_date AND end_date
-    -- Unsubscribes only: spam complaints and hard bounces are separate suppression types
-    AND event_type = 'unsubscribe'
-    -- Marketing email only: transactional email, SMS and push are out of scope
-    AND channel = 'email'
-    AND message_stream = 'marketing'
-    -- Footer link, one-click List-Unsubscribe and preference-center opt-outs
-    AND unsubscribe_method IN ('footer_link', 'list_unsubscribe_one_click', 'preference_center')
-    -- Loss of all email marketing consent; topic-level opt-downs are excluded
-    AND consent_scope = 'all_email_marketing'
-    -- Recipient-initiated only: admin suppressions, CRM-sync imports and GDPR erasures are excluded
-    AND initiated_by = 'recipient';
+  WITH opt_outs AS (
+    SELECT
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'shopper_id') AS subscriber_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS opted_out_at
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'marketing_email_unsubscribed'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT COUNT(DISTINCT subscriber_id) AS unsubscribes
+  FROM (
+    SELECT DISTINCT event_id, subscriber_id
+    FROM opt_outs
+    WHERE opted_out_at >= @report_start
+      AND opted_out_at < @report_end
+      AND NULLIF(TRIM(event_id), '') IS NOT NULL
+      AND NULLIF(TRIM(subscriber_id), '') IS NOT NULL
+  ) AS confirmed_opt_outs
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Reporting window: last 90 days through yesterday
-  WITH params AS (
-    SELECT
-      CAST(DATE_SUB(CURRENT_DATE, 90) AS DATE) AS start_date,
-      CAST(DATE_SUB(CURRENT_DATE, 1) AS DATE) AS end_date
+  -- Configure drop_system_columns=false and bind report_end_ms to the UTC report end in epoch milliseconds.
+  WITH opt_outs AS (
+    SELECT DISTINCT
+      _id AS event_id,
+      identityMap['SubscriberID'][0].id AS subscriber_id
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'marketing_email_unsubscribed'
+      AND _acp_system_metadata.ingestTime < $report_end_ms
+      AND timestamp >= CAST($report_start AS TIMESTAMP)
+      AND timestamp < CAST($report_end AS TIMESTAMP)
+      AND identityMap['SubscriberID'][0].primary = TRUE
+      AND NULLIF(TRIM(_id), '') IS NOT NULL
+      AND NULLIF(TRIM(identityMap['SubscriberID'][0].id), '') IS NOT NULL
   )
-  -- Unique subscribers with a recipient-initiated global email-marketing opt-out, dated by opt-out time
-  SELECT
-    COUNT(DISTINCT e.subscriber_id) AS unsubscribes
-  FROM esp_email_subscription_events e
-  CROSS JOIN params p
-  WHERE CAST(e.unsubscribed_at AS DATE) BETWEEN p.start_date AND p.end_date
-    -- Unsubscribes only: spam complaints and hard bounces are separate suppression types
-    AND e.event_type = 'unsubscribe'
-    -- Marketing email only: transactional email, SMS and push are out of scope
-    AND e.channel = 'email'
-    AND e.message_stream = 'marketing'
-    -- Footer link, one-click List-Unsubscribe and preference-center opt-outs
-    AND e.unsubscribe_method IN ('footer_link', 'list_unsubscribe_one_click', 'preference_center')
-    -- Loss of all email marketing consent; topic-level opt-downs are excluded
-    AND e.consent_scope = 'all_email_marketing'
-    -- Recipient-initiated only: admin suppressions, CRM-sync imports and GDPR erasures are excluded
-    AND e.initiated_by = 'recipient';
+  SELECT COUNT(DISTINCT subscriber_id) AS unsubscribes
+  FROM opt_outs
 
 Calculation Notes: |
-  1️⃣ One per subscriber per period: COUNT(DISTINCT subscriber_id); a profile that opts out, rejoins and opts out again counts once.,2️⃣ Includes footer-link, one-click List-Unsubscribe header and preference-center global opt-outs, dated by opt-out time, not send date.,3️⃣ Spam complaints (ISP feedback-loop reports) and hard bounces are suppressions, not unsubscribes; they are reported separately.,4️⃣ Marketing email only: transactional messages (order, shipping, password) are out of scope; SMS and push opt-outs are separate metrics.,5️⃣ Topic-level opt-downs that leave the profile subscribed to other marketing lists are excluded; only loss of email marketing consent counts.,6️⃣ Campaign or flow attribution uses the message ID on the unsubscribe record; preference-center opt-outs without one stay unattributed.,7️⃣ Admin suppressions, CRM-sync imports and GDPR erasures are excluded; only recipient-initiated opt-outs count.
+  1️⃣ Count each subscriber once per period, even after resubscribing and opting out again.
+  2️⃣ Require stable event and pseudonymous subscriber IDs. Retries must preserve both IDs.
+  3️⃣ Exclude topic changes, complaints, bounces, administrative suppressions, imports and account erasures.
+  4️⃣ Use the confirmed opt-out time from the period start up to, but excluding, the period end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ CRM Marketing sees a campaign's unsubscribes spike over its trailing average and cuts send frequency to that segment.,2️⃣ Marketing pauses an automated flow whose unsubscribes rise after a content or cadence change and reverts the change.,3️⃣ Marketing weighs unsubscribes against email-attributed revenue per campaign when setting the weekly send cap.,4️⃣ Marketing Ops checks one-click unsubscribes reach the suppression list within 2 days, per Gmail and Yahoo sender rules.
+  1️⃣ Marketing reduces email frequency when unsubscribes rise after an increase in campaign volume.
+  2️⃣ Marketing compares opt-out methods to decide whether to simplify the email preference center.
+  3️⃣ CRM teams review recent content changes when subscriber losses rise despite steady email engagement.
 
-Dependencies:
-  Events: [newsletter-subscription]
 
-Source Data: CRM
+Source Data: [Marketing Platform, Digital Analytics]
 
-Report Attributes: |
-  Campaign; Flow; Unsubscribe Method; Email Domain; Subscriber Acquisition Source; Customer Segment
+Report Attributes: [Unsubscribe Method, Unsubscribe Date]
 
-Dashboard Usage: [Email Marketing Performance, Email List Health]
+Recommended Reporting Views: [Email List Health, Email Marketing Performance, Subscriber Retention]
 
 Segment Eligibility: |
-  true
+  Unsubscribe Method EQUALS "preference_center"
 
 Related Metrics: [email-clicks, email-opens]
 
 
-Data Sensitivity: Internal
+Data Sensitivity: Restricted
 
-Contains PII: No
+Contains PII: Yes
 
 Status: published
+
+Version: 1.0.0
+
+Validation Status: qa_passed
 
 Contributed By: devyendarm
 
 Created At: 2026-10-11T11:50:24.205+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T12:55:00.495+00:00
+Last Modified At: 2026-12-19T14:08:15.13+00:00
 
