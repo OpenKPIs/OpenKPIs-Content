@@ -1,45 +1,56 @@
 # Metric: Ship-to-Store Orders
-# Generated: 2026-10-11T03:18:43.314Z
+# Generated: 2026-12-19T18:08:01.848Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Metric Name: Ship-to-Store Orders
-Formula: COUNT(DISTINCT transaction_id) on purchase events WHERE fulfillment_method = 'ship_to_store', by order date in the reporting period
+Aliases: [Ship to Store Order Count, Site to Store Orders, STS Orders]
+
+Formula: Total confirmed ship-to-store orders
 
 Description: |
-  Distinct online orders shipped from a DC to the chosen store for pickup (Fulfillment Method = ship_to_store). Unlike BOPIS Orders, no store stock is used; it is the count behind Ship-to-Store Rate.
+  The number of confirmed online orders designated for shipment from a distribution center to a selected store for pickup. It shows demand for pickup orders supplied from outside the store.
 
-Category: Operations
+Category: Revenue & Monetization
 
-Tags: [metric, Retail: Omnichannel (BOPIS - Buy Online Pick Up In Store)]
+Tags: [ship to store, store pickup, omnichannel, order volume]
 
-Industry: Retail
+Industry: [Retail, E-commerce]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Checkout
+Journey / Navigation Area: [Fulfillment, Purchase]
+
+Owning Function: E-commerce Operations
 
 Scope: Event
 
+Measurement Channels: [Mobile App, Web]
+
 Measure Type: Counter
 
-Aggregation Window: Daily, Weekly, Monthly
+Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  purchase
+  purchase — confirms an online order and its selected fulfillment method
 
 Adobe Event: |
-  purchase
+  commerce.purchases — confirms an online order and its selected fulfillment method
 
 W3 Data Layer: |
   {
     "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "purchase-ORD12345",
+            "timeStamp": "2026-10-29T12:00:00Z"
+          }
+        }
+      ],
       "transaction": {
-        "transactionID": "txn-1",
-        "total": {
-          "transactionTotal": 100,
-          "currency": "USD"
-        },
+        "transactionID": "ORD12345",
         "attributes": {
           "fulfillmentMethod": "ship_to_store",
           "trafficType": "external"
@@ -47,155 +58,142 @@ W3 Data Layer: |
         "item": [
           {
             "productInfo": {
-              "productID": "SKU-1",
-              "productName": "item"
-            },
-            "quantity": 1,
-            "price": {
-              "basePrice": 100
+              "productID": "SKU123"
             }
           }
         ]
-      },
-      "event": [
-        {
-          "eventInfo": {
-            "eventName": "purchase"
-          }
-        }
-      ]
+      }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "purchase",
-    "ecommerce": {
-      "transaction_id": "txn-1",
-      "value": 100,
-      "currency": "USD",
-      "items": [
-        {
-          "item_id": "SKU-1",
-          "item_name": "item",
-          "price": 100,
-          "quantity": 1
-        }
-      ]
-    },
-    "fulfillment_method": "ship_to_store",
-    "traffic_type": "external"
-  }
+  [
+    {
+      "event": "purchase",
+      "event_id": "purchase-ORD12345",
+      "occurred_at": "2026-10-29T12:00:00Z",
+      "fulfillment_method": "ship_to_store",
+      "traffic_type": "external",
+      "ecommerce": {
+        "transaction_id": "ORD12345",
+        "items": [
+          {
+            "item_id": "SKU123"
+          }
+        ]
+      }
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "purchase",
-    "eventInfo": {
-      "fulfillmentMethod": "ship_to_store",
-      "trafficType": "external"
-    },
-    "xdm": {
+  [
+    {
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "purchase-ORD12345",
+        "timestamp": "2026-10-29T12:00:00Z",
+        "transactionId": "ORD12345",
+        "fulfillmentMethod": "ship_to_store",
+        "trafficType": "external"
+      },
+      "commerce": {
+        "purchases": {
+          "value": 1
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU123"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "purchase-ORD12345",
+      "timestamp": "2026-10-29T12:00:00Z",
+      "eventType": "commerce.purchases",
       "commerce": {
         "purchases": {
           "value": 1
         },
         "order": {
-          "purchaseID": "txn-1",
-          "currencyCode": "USD"
+          "purchaseID": "ORD12345"
         }
       },
       "productListItems": [
         {
-          "SKU": "SKU-1",
-          "name": "item",
-          "quantity": 1,
-          "priceTotal": 100
+          "SKU": "SKU123"
         }
-      ]
-    }
-  }
-
-XDM Mapping: |
-  {
-    "eventType": "commerce.purchases",
-    "commerce": {
-      "purchases": {
-        "value": 1
-      },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
+      ],
+      "_openkpis": {
+        "fulfillmentMethod": "ship_to_store",
+        "trafficType": "external"
       }
-    },
-    "productListItems": [
-      {
-        "SKU": "SKU-1",
-        "name": "item",
-        "quantity": 1,
-        "priceTotal": 100
-      }
-    ],
-    "_tenantId": {
-      "fulfillmentMethod": "ship_to_store",
-      "trafficType": "external"
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  -- Reporting period: last 90 days to yesterday, by order (purchase event) date
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- Distinct ship-to-store orders: purchase events with a transaction_id, excluding internal/test traffic; refires collapse on transaction_id
-  SELECT
-    COUNT(DISTINCT ecommerce.transaction_id) AS ship_to_store_orders
-  FROM `your-project.analytics_123456789.events_*`
-  WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-    AND event_name = 'purchase'
-    AND NULLIF(ecommerce.transaction_id, '(not set)') IS NOT NULL
-    AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'fulfillment_method') = 'ship_to_store'
-    AND COALESCE((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type'), '') != 'internal';
+  WITH purchases AS (
+    SELECT ecommerce.transaction_id AS transaction_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS confirmed_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'fulfillment_method') AS fulfillment_method,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') AS traffic_type
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT COUNT(DISTINCT transaction_id) AS ship_to_store_orders
+  FROM purchases
+  WHERE confirmed_at >= @report_start
+    AND confirmed_at < @report_end
+    AND fulfillment_method = 'ship_to_store'
+    AND COALESCE(traffic_type, '') NOT IN ('internal', 'test')
+    AND TRIM(transaction_id) NOT IN ('', '(not set)')
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Distinct ship-to-store orders over the last 90 days to yesterday by order date: purchase events with a purchaseID, excluding internal/test traffic; refires collapse on purchaseID
-  SELECT
-    COUNT(DISTINCT commerce.order.purchaseID) AS ship_to_store_orders
-  FROM aep_web_events_dataset
-  WHERE CAST(timestamp AS DATE) BETWEEN DATE_SUB(CURRENT_DATE, 90) AND DATE_SUB(CURRENT_DATE, 1)
-    AND eventType = 'commerce.purchases'
-    AND NULLIF(commerce.order.purchaseID, '') IS NOT NULL
-    AND _tenantId.fulfillmentMethod = 'ship_to_store'
-    AND COALESCE(_tenantId.trafficType, '') != 'internal';
+  -- Set drop_system_columns=false before execution to expose Adobe ingestion metadata.
+  -- Bind report_end_ms to the same UTC report end in epoch milliseconds.
+  SELECT COUNT(DISTINCT commerce.order.purchaseID) AS ship_to_store_orders
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.purchases'
+    AND _acp_system_metadata.ingestTime < $report_end_ms
+    AND timestamp >= CAST($report_start AS TIMESTAMP)
+    AND timestamp < CAST($report_end AS TIMESTAMP)
+    AND _openkpis.fulfillmentMethod = 'ship_to_store'
+    AND COALESCE(_openkpis.trafficType, '') NOT IN ('internal', 'test')
+    AND TRIM(commerce.order.purchaseID) NOT IN ('', '(not set)')
 
 Calculation Notes: |
-  1️⃣ COUNT(DISTINCT transaction_id) on purchase events with fulfillment_method = 'ship_to_store'; confirmation-page refires count once.,2️⃣ Counted on the order date, not the ship or pickup date; orders later cancelled or never collected stay in the count.,3️⃣ Pickups fulfilled from store stock (BOPIS, curbside) and home delivery are excluded; the split is the Fulfillment Method value set at checkout.,4️⃣ Mixed carts follow the order-level fulfillment_method, so an order is never counted in both Ship-to-Store Orders and BOPIS Orders.,5️⃣ Internal and test traffic (traffic_type = internal) and purchase events without a transaction_id are excluded.,6️⃣ BOPIS orders the order management system reroutes to ship-to-store after checkout are not reclassified here; reconcile with OMS sourcing data.,7️⃣ Numerator of Ship-to-Store Rate, whose denominator is all Orders; apply the same date range and traffic filters to both.
+  1️⃣ Count each globally unique transaction ID once. Prefix local order IDs with the storefront ID upstream.
+  2️⃣ Exclude missing, blank or unset transaction IDs and internal or test purchases.
+  3️⃣ Use the order-level ship-to-store method recorded at confirmation, including for mixed carts.
+  4️⃣ Include orders confirmed from the reporting period start up to but excluding its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ Merchandising raises on-hand allocation for SKUs driving rising ship-to-store orders at a store.,2️⃣ Customer Service sizes hold-shelf space and pickup-desk staffing from weekly orders per store.,3️⃣ Finance compares ship-to-store with home-delivery orders to quantify parcel cost saved.
+  1️⃣ E-commerce Operations uses weekly order volumes to plan capacity for shipments to stores.
+  2️⃣ Merchandising reviews products with rising ship-to-store demand to adjust store inventory allocations.
+  3️⃣ Fulfillment teams compare ship-to-store and store-stock pickup orders to plan distribution center workloads.
 
 Dependencies:
   Events: [purchase]
   Dimensions: [fulfillment-method, transaction-id]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  fulfillment-method; store-name; item-category; device-category; traffic-source
+Report Attributes: [Fulfillment Method, Transaction ID, Order Confirmation Date, Product SKU]
 
-Dashboard Usage: [Omnichannel Fulfillment Overview, Store Pickup Operations, Fulfillment Mix by Store]
+Recommended Reporting Views: [Omnichannel Order Mix, Store Pickup Demand, Ship-to-Store Order Trends]
 
 Segment Eligibility: |
-  true
+  Fulfillment Method EQUALS "ship_to_store"
 
-Related Metrics: [bopis-orders, pickups-completed, curbside-orders, bopis-revenue, store-selections]
+Related Metrics: [bopis-orders, curbside-orders, pickups-completed]
 
-Derived KPIs: [ship-to-store-rate]
 
 Data Sensitivity: Internal
 
@@ -203,11 +201,15 @@ Contains PII: No
 
 Status: published
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
 Created At: 2026-10-11T02:14:12.33+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T03:18:43.034+00:00
+Last Modified At: 2026-12-19T18:08:01.31+00:00
 
