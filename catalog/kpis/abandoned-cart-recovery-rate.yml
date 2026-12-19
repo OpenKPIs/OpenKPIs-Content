@@ -1,15 +1,15 @@
 # KPI: Abandoned Cart Recovery Rate
-# Generated: 2026-12-19T15:09:05.598Z
+# Generated: 2026-12-19T23:29:50.426Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Abandoned Cart Recovery Rate
 Aliases: [Cart Recovery Rate, Abandoned Cart Conversion Rate]
 
-Formula: Recovered abandoned carts ÷ Abandoned carts × 100
+Formula: Abandoned carts that led to a confirmed order ÷ Abandoned carts × 100
 
 Description: |
-  Of abandoned carts whose recovery and data arrival periods have ended, what percentage led to a confirmed order within the recovery period? Purchases count with or without marketing contact.
+  Among abandoned carts whose recovery and data arrival periods have ended, this percentage shows how many led to a confirmed order within the recovery period, with or without marketing contact.
 
 Category: Conversion
 
@@ -32,12 +32,12 @@ Measure Type: Percentage
 Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  cart_abandoned — records the first inactivity deadline reached by a nonempty cart without a confirmed order
-  purchase — confirms an order linked to the abandoned cart
+  cart_abandoned — records first inactivity expiry for a nonempty cart without an order
+  purchase — confirms an order linked to the cart
 
 Adobe Event: |
-  cart_abandoned — records the first inactivity deadline reached by a nonempty cart without a confirmed order
-  commerce.purchases — confirms an order linked to the abandoned cart
+  cart_abandoned — records first inactivity expiry for a nonempty cart without an order
+  commerce.purchases — confirms an order linked to the cart
 
 W3 Data Layer: |
   {
@@ -47,19 +47,17 @@ W3 Data Layer: |
           "eventInfo": {
             "eventName": "cart_abandoned",
             "eventID": "abandon-m31-c82f1",
-            "timeStamp": "2026-10-10T12:00:00Z"
-          },
-          "attributes": {
-            "cartId": "m31-c82f1"
+            "timeStamp": "2026-10-12T10:00:00Z",
+            "cartId": "m31-c82f1",
+            "recoveryDeadline": "2026-10-19T10:00:00Z",
+            "maturityTime": "2026-10-20T10:00:00Z"
           }
         },
         {
           "eventInfo": {
             "eventName": "purchase",
             "eventID": "purchase-m31-o93a2",
-            "timeStamp": "2026-10-11T09:00:00Z"
-          },
-          "attributes": {
+            "timeStamp": "2026-10-14T15:30:00Z",
             "cartId": "m31-c82f1",
             "transactionId": "m31-o93a2"
           }
@@ -74,8 +72,7 @@ W3 Data Layer: |
           {
             "productInfo": {
               "productID": "SKU-100"
-            },
-            "quantity": 1
+            }
           }
         ]
       }
@@ -87,20 +84,21 @@ GA4 Data Layer: |
     {
       "event": "cart_abandoned",
       "event_id": "abandon-m31-c82f1",
-      "occurred_at": "2026-10-10T12:00:00Z",
-      "cart_id": "m31-c82f1"
+      "occurred_at": "2026-10-12T10:00:00Z",
+      "cart_id": "m31-c82f1",
+      "recovery_deadline": "2026-10-19T10:00:00Z",
+      "maturity_time": "2026-10-20T10:00:00Z"
     },
     {
       "event": "purchase",
       "event_id": "purchase-m31-o93a2",
-      "occurred_at": "2026-10-11T09:00:00Z",
+      "occurred_at": "2026-10-14T15:30:00Z",
       "cart_id": "m31-c82f1",
       "ecommerce": {
         "transaction_id": "m31-o93a2",
         "items": [
           {
-            "item_id": "SKU-100",
-            "quantity": 1
+            "item_id": "SKU-100"
           }
         ]
       }
@@ -113,7 +111,9 @@ Adobe Client Data Layer: |
       "event": "cart_abandoned",
       "eventInfo": {
         "eventId": "abandon-m31-c82f1",
-        "timestamp": "2026-10-10T12:00:00Z"
+        "timestamp": "2026-10-12T10:00:00Z",
+        "recoveryDeadline": "2026-10-19T10:00:00Z",
+        "maturityTime": "2026-10-20T10:00:00Z"
       },
       "commerce": {
         "cart": {
@@ -128,14 +128,14 @@ Adobe Client Data Layer: |
       "event": "commerce.purchases",
       "eventInfo": {
         "eventId": "purchase-m31-o93a2",
-        "timestamp": "2026-10-11T09:00:00Z"
+        "timestamp": "2026-10-14T15:30:00Z"
       },
       "commerce": {
-        "cart": {
-          "cartID": "m31-c82f1"
-        },
         "purchases": {
           "value": 1
+        },
+        "cart": {
+          "cartID": "m31-c82f1"
         },
         "order": {
           "purchaseID": "m31-o93a2"
@@ -143,8 +143,7 @@ Adobe Client Data Layer: |
       },
       "productListItems": [
         {
-          "SKU": "SKU-100",
-          "quantity": 1
+          "SKU": "SKU-100"
         }
       ]
     }
@@ -154,7 +153,7 @@ XDM Mapping: |
   [
     {
       "_id": "abandon-m31-c82f1",
-      "timestamp": "2026-10-10T12:00:00Z",
+      "timestamp": "2026-10-12T10:00:00Z",
       "eventType": "cart_abandoned",
       "commerce": {
         "cart": {
@@ -163,18 +162,22 @@ XDM Mapping: |
         "cartAbandons": {
           "value": 1
         }
+      },
+      "_openkpis": {
+        "recoveryDeadline": "2026-10-19T10:00:00Z",
+        "maturityTime": "2026-10-20T10:00:00Z"
       }
     },
     {
       "_id": "purchase-m31-o93a2",
-      "timestamp": "2026-10-11T09:00:00Z",
+      "timestamp": "2026-10-14T15:30:00Z",
       "eventType": "commerce.purchases",
       "commerce": {
-        "cart": {
-          "cartID": "m31-c82f1"
-        },
         "purchases": {
           "value": 1
+        },
+        "cart": {
+          "cartID": "m31-c82f1"
         },
         "order": {
           "purchaseID": "m31-o93a2"
@@ -182,94 +185,92 @@ XDM Mapping: |
       },
       "productListItems": [
         {
-          "SKU": "SKU-100",
-          "quantity": 1
+          "SKU": "SKU-100"
         }
       ]
     }
   ]
 
 Google Analytics SQL: |
-  -- Bind UTC boundaries, positive recovery seconds and nonnegative arrival seconds for one ruleset.
-  -- Require globally unique merchant-qualified cart and order IDs, immutable retries and one cart per order.
+  -- Bind UTC report bounds. Merchant-prefixed cart and order IDs must be globally unique within the input.
+  -- Require one immutable first abandonment per cart and one cart per confirmed order. Exclude tests, bots and known fraud at source.
+  -- Maturity includes the configured recovery period and arrival allowance. Retries preserve occurrence times and keys.
   WITH received AS (
     SELECT event_name, ecommerce.transaction_id AS order_id,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'cart_id') AS cart_id,
-      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS action_at
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key='event_id') AS event_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key='cart_id') AS cart_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key='occurred_at') AS TIMESTAMP) AS occurred_at,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key='recovery_deadline') AS TIMESTAMP) AS deadline,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key='maturity_time') AS TIMESTAMP) AS maturity
     FROM `project.analytics.events_*`
-    WHERE event_name IN ('cart_abandoned', 'purchase')
-      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+    WHERE event_name IN ('cart_abandoned','purchase')
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d',DATE_ADD(DATE(@report_end),INTERVAL 1 DAY))
       AND event_timestamp < UNIX_MICROS(@report_end)
   ), actions AS (
-    SELECT event_id, event_name, cart_id, order_id, action_at
+    SELECT event_id, event_name, cart_id, order_id, occurred_at, deadline, maturity
     FROM received
-    WHERE NULLIF(TRIM(event_id), '') IS NOT NULL
-      AND NULLIF(TRIM(cart_id), '') IS NOT NULL
-      AND action_at >= @report_start AND action_at < @report_end
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY action_at) = 1
-  ), abandoned AS (
-    SELECT cart_id, MIN(action_at) AS abandoned_at
-    FROM actions WHERE event_name = 'cart_abandoned'
-    GROUP BY cart_id
-    HAVING TIMESTAMP_ADD(TIMESTAMP_ADD(MIN(action_at), INTERVAL @recovery_seconds SECOND), INTERVAL @arrival_seconds SECOND) <= @report_end
-  ), purchases AS (
-    SELECT order_id, MIN(cart_id) AS cart_id, MIN(action_at) AS purchased_at
-    FROM actions WHERE event_name = 'purchase' AND NULLIF(TRIM(order_id), '') IS NOT NULL
-    GROUP BY order_id
+    WHERE NULLIF(event_id,'') IS NOT NULL AND NULLIF(cart_id,'') IS NOT NULL
+      AND occurred_at >= @report_start AND occurred_at < @report_end
+  ), carts AS (
+    SELECT cart_id, occurred_at AS abandoned_at, deadline
+    FROM actions
+    WHERE event_name='cart_abandoned' AND deadline > occurred_at
+      AND maturity >= deadline AND maturity <= @report_end
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY occurred_at)=1
+  ), orders AS (
+    SELECT order_id, cart_id, occurred_at AS purchased_at
+    FROM actions WHERE event_name='purchase' AND NULLIF(order_id,'') IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY occurred_at)=1
   )
-  SELECT 100.0 * SAFE_DIVIDE(COUNT(DISTINCT p.cart_id), COUNT(DISTINCT a.cart_id)) AS abandoned_cart_recovery_rate_pct
-  FROM abandoned a
-  LEFT JOIN purchases p ON p.cart_id = a.cart_id
-    AND p.purchased_at > a.abandoned_at
-    AND p.purchased_at <= TIMESTAMP_ADD(a.abandoned_at, INTERVAL @recovery_seconds SECOND)
-  HAVING COUNT(DISTINCT a.cart_id) > 0
+  SELECT 100.0 * SAFE_DIVIDE(COUNT(DISTINCT o.cart_id),COUNT(DISTINCT c.cart_id)) AS abandoned_cart_recovery_rate
+  FROM carts c LEFT JOIN orders o ON o.cart_id=c.cart_id
+    AND o.purchased_at > c.abandoned_at AND o.purchased_at <= c.deadline
 
 AEP Query Service SQL: |
-  -- Configure drop_system_columns=false and UTC. Bind report_end_ms to report end in epoch milliseconds.
-  -- Require globally unique merchant-qualified cart and order IDs, immutable retries and one cart per order.
-  -- Bind the same positive recovery seconds and nonnegative arrival seconds as GA4.
+  -- Configure drop_system_columns=false and UTC. Bind report_end_ms to the report end in epoch milliseconds.
+  -- Merchant-prefixed cart and order IDs must be globally unique. Require one immutable first abandonment and one cart per order.
+  -- Exclude tests, bots and known fraud at source. Maturity includes the recovery period and arrival allowance.
   WITH received AS (
-    SELECT _id AS event_id, eventType, timestamp AS action_at,
-      commerce.cart.cartID AS cart_id, commerce.order.purchaseID AS order_id
+    SELECT _id AS event_id, eventType, timestamp AS occurred_at,
+      commerce.cart.cartID AS cart_id, commerce.order.purchaseID AS order_id,
+      CAST(_openkpis.recoveryDeadline AS TIMESTAMP) AS deadline,
+      CAST(_openkpis.maturityTime AS TIMESTAMP) AS maturity
     FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
-    WHERE eventType IN ('cart_abandoned', 'commerce.purchases')
+    WHERE eventType IN ('cart_abandoned','commerce.purchases')
       AND _acp_system_metadata.ingestTime < $report_end_ms
-      AND timestamp >= CAST($report_start AS TIMESTAMP)
-      AND timestamp < CAST($report_end AS TIMESTAMP)
-  ), ranked AS (
-    SELECT event_id, eventType, cart_id, order_id, action_at,
-      ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY action_at) AS delivery_number
+  ), actions AS (
+    SELECT event_id, eventType, cart_id, order_id, occurred_at, deadline, maturity,
+      ROW_NUMBER() OVER (PARTITION BY eventType,
+        CASE WHEN eventType='commerce.purchases' THEN order_id ELSE event_id END
+        ORDER BY occurred_at) AS delivery_number
     FROM received
-    WHERE NULLIF(TRIM(event_id), '') IS NOT NULL AND NULLIF(TRIM(cart_id), '') IS NOT NULL
-  ), abandoned AS (
-    SELECT cart_id, MIN(action_at) AS abandoned_at
-    FROM ranked WHERE eventType = 'cart_abandoned' AND delivery_number = 1
-    GROUP BY cart_id
-    HAVING MIN(action_at) + ($recovery_seconds + $arrival_seconds) * INTERVAL '1' SECOND <= CAST($report_end AS TIMESTAMP)
-  ), purchases AS (
-    SELECT order_id, MIN(cart_id) AS cart_id, MIN(action_at) AS purchased_at
-    FROM ranked WHERE eventType = 'commerce.purchases' AND delivery_number = 1
-      AND NULLIF(TRIM(order_id), '') IS NOT NULL
-    GROUP BY order_id
+    WHERE NULLIF(event_id,'') IS NOT NULL AND NULLIF(cart_id,'') IS NOT NULL
+      AND occurred_at >= CAST($report_start AS TIMESTAMP)
+      AND occurred_at < CAST($report_end AS TIMESTAMP)
+  ), carts AS (
+    SELECT cart_id, occurred_at AS abandoned_at, deadline
+    FROM actions
+    WHERE eventType='cart_abandoned' AND delivery_number=1 AND deadline > occurred_at
+      AND maturity >= deadline AND maturity <= CAST($report_end AS TIMESTAMP)
+  ), orders AS (
+    SELECT order_id, cart_id, occurred_at AS purchased_at
+    FROM actions WHERE eventType='commerce.purchases' AND NULLIF(order_id,'') IS NOT NULL
+      AND delivery_number=1
   )
-  SELECT 100.0 * COUNT(DISTINCT p.cart_id) / NULLIF(COUNT(DISTINCT a.cart_id), 0) AS abandoned_cart_recovery_rate_pct
-  FROM abandoned a
-  LEFT JOIN purchases p ON p.cart_id = a.cart_id
-    AND p.purchased_at > a.abandoned_at
-    AND p.purchased_at <= a.abandoned_at + $recovery_seconds * INTERVAL '1' SECOND
-  HAVING COUNT(DISTINCT a.cart_id) > 0
+  SELECT 100.0 * COUNT(DISTINCT o.cart_id) / NULLIF(COUNT(DISTINCT c.cart_id),0) AS abandoned_cart_recovery_rate
+  FROM carts c LEFT JOIN orders o ON o.cart_id=c.cart_id
+    AND o.purchased_at > c.abandoned_at AND o.purchased_at <= c.deadline
 
 Calculation Notes: |
-  1️⃣ Count each cart once at first abandonment after its recovery and data arrival periods have ended.
-  2️⃣ A linked order must follow abandonment and occur by the configured recovery deadline.
-  3️⃣ Use events received by each analytics platform before the reporting period ended. Coverage may differ.
-  4️⃣ Bind each W3 event separately to its contemporaneous digitalData.user and digitalData.product snapshot.
-  5️⃣ Report by abandonment date and return no row when no abandoned carts qualify.
+  1️⃣ Count each cart once by first abandonment date after its recovery and data arrival periods have ended.
+  2️⃣ Count a cart if a confirmed order came from it after abandonment and by its recovery deadline.
+  3️⃣ Include events received by each analytics platform before the reporting period ended. Coverage may differ.
+  4️⃣ Each W3 event uses its own digitalData.user and digitalData.product snapshot at the time of the action.
+  5️⃣ Return null when no abandoned carts qualify.
 
 Business Use Case: |
-  1️⃣ Marketing teams investigate falling recovery before changing reminder timing or incentives.
-  2️⃣ E-commerce teams compare recovery trends to decide whether to improve saved carts or checkout.
+  1️⃣ Marketing teams review falling recovery rates before changing reminder schedules or incentives.
+  2️⃣ E-commerce teams compare abandonment and recovery trends to prioritize cart improvements.
 
 Dependencies:
   Events: [purchase]
@@ -277,12 +278,12 @@ Dependencies:
 
 Source Data: [Order Management, Commerce Platform, Digital Analytics]
 
-Report Attributes: [Abandonment date, Cart ID]
+Report Attributes: [Abandonment date, Recovery deadline]
 
-Recommended Reporting Views: [Cart Recovery Trends, Abandoned Cart Performance, Cart and Purchase Conversion]
+Recommended Reporting Views: [Cart Recovery Trends, Cart Abandonment Analysis, Purchase Recovery Performance]
 
 Segment Eligibility: |
-  Cart ID EXISTS
+  Cart ID EXISTS AND Recovery Deadline EXISTS
 
 Related KPIs: [cart-abandonment-rate, cart-to-purchase-rate, email-click-to-purchase-conversion-rate]
 
@@ -302,5 +303,5 @@ Created At: 2026-10-28T17:52:39.93+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-12-19T15:09:05.113+00:00
+Last Modified At: 2026-12-19T23:29:50.042+00:00
 
