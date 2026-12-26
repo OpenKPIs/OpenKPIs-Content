@@ -1,5 +1,5 @@
 # Metric: Promotion Clicks
-# Generated: 2026-12-19T06:09:17.574Z
+# Generated: 2026-12-26T02:09:47.840Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
@@ -9,11 +9,11 @@ Aliases: [Internal Promotion Clicks, Promo Clicks, Internal Campaign Clicks]
 Formula: Total internal promotion clicks
 
 Description: |
-  The number of times shoppers click or tap internal promotions, such as banners and featured offers. It helps merchandising teams identify which offers attract interest.
+  The number of times shoppers click or tap internal promotions, such as banners and featured offers. It shows which promotions attract shopper interest.
 
 Category: Engagement
 
-Tags: [internal promotions, merchandising, banners, shopper engagement]
+Tags: [internal promotions, merchandising, product discovery, banner engagement]
 
 Industry: [E-commerce, Retail]
 
@@ -35,7 +35,7 @@ GA4 Event: |
   select_promotion — records a click or tap on an internal promotion
 
 Adobe Event: |
-  web.webinteraction.linkClicks — records internal promotion clicks identified by the interaction name
+  web.webinteraction.linkClicks — records an internal promotion link click or tap
 
 W3 Data Layer: |
   {
@@ -45,22 +45,21 @@ W3 Data Layer: |
           "eventInfo": {
             "eventName": "select_promotion",
             "eventAction": "Internal Promotion Click",
-            "eventId": "promo-click-8f42c731",
+            "eventId": "promo-click-8f24c91a",
             "timeStamp": "2026-09-20T14:43:19.804Z"
           },
           "attributes": {
-            "promotionId": "PROMO_SUMMER30_2026",
-            "promotionName": "Summer Sale 30% Off",
-            "creativeName": "summer_sale_hero_banner_v2",
-            "creativeSlot": "homepage_hero_1",
-            "trafficType": "external"
+            "promotion_id": "PROMO_SUMMER30_2026",
+            "promotion_name": "Summer Sale 30% Off",
+            "creative_name": "summer_sale_hero_banner_v2",
+            "creative_slot": "homepage_hero_1"
           }
         }
       ],
       "product": [
         {
           "productInfo": {
-            "productID": "SKU_10245",
+            "sku": "SKU_10245",
             "productName": "Linen Shirt"
           }
         }
@@ -72,9 +71,8 @@ GA4 Data Layer: |
   [
     {
       "event": "select_promotion",
-      "event_id": "promo-click-8f42c731",
+      "event_id": "promo-click-8f24c91a",
       "occurred_at": "2026-09-20T14:43:19.804Z",
-      "traffic_type": "external",
       "promotion_id": "PROMO_SUMMER30_2026",
       "promotion_name": "Summer Sale 30% Off",
       "creative_name": "summer_sale_hero_banner_v2",
@@ -99,16 +97,15 @@ Adobe Client Data Layer: |
     {
       "event": "web.webinteraction.linkClicks",
       "eventInfo": {
-        "eventId": "promo-click-8f42c731",
-        "timestamp": "2026-09-20T14:43:19.804Z"
+        "eventId": "promo-click-8f24c91a",
+        "timestamp": "2026-09-20T14:43:19.804Z",
+        "eventName": "Internal Promotion Click"
       },
       "data": {
-        "interactionName": "Internal Promotion Click",
         "promotionId": "PROMO_SUMMER30_2026",
         "promotionName": "Summer Sale 30% Off",
         "creativeName": "summer_sale_hero_banner_v2",
-        "creativeSlot": "homepage_hero_1",
-        "trafficType": "external"
+        "creativeSlot": "homepage_hero_1"
       },
       "productListItems": [
         {
@@ -122,7 +119,7 @@ Adobe Client Data Layer: |
 XDM Mapping: |
   [
     {
-      "_id": "promo-click-8f42c731",
+      "_id": "promo-click-8f24c91a",
       "timestamp": "2026-09-20T14:43:19.804Z",
       "eventType": "web.webinteraction.linkClicks",
       "web": {
@@ -136,8 +133,7 @@ XDM Mapping: |
           "promotionName": "Summer Sale 30% Off",
           "creativeName": "summer_sale_hero_banner_v2",
           "creativeSlot": "homepage_hero_1"
-        },
-        "trafficType": "external"
+        }
       },
       "productListItems": [
         {
@@ -152,22 +148,22 @@ Google Analytics SQL: |
   WITH clicks AS (
     SELECT
       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS click_id,
-      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS clicked_at,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') AS traffic_type
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS clicked_at
     FROM `project.analytics_123456789.events_*`
     WHERE event_name = 'select_promotion'
-      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
+                            AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
       AND event_timestamp < UNIX_MICROS(@report_end)
   )
   SELECT COUNT(DISTINCT click_id) AS promotion_clicks
   FROM clicks
   WHERE clicked_at >= @report_start
     AND clicked_at < @report_end
-    AND NULLIF(TRIM(click_id), '') IS NOT NULL
-    AND COALESCE(traffic_type, '') NOT IN ('internal', 'bot')
+    AND click_id IS NOT NULL
+    AND TRIM(click_id) <> ''
 
 AEP Query Service SQL: |
-  -- Set drop_system_columns=false and bind report_end_ms to the report end in epoch milliseconds.
+  -- Configure drop_system_columns=false and bind report_end_ms to the report end in epoch milliseconds.
   SELECT COUNT(DISTINCT _id) AS promotion_clicks
   FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
   WHERE eventType = 'web.webinteraction.linkClicks'
@@ -175,29 +171,29 @@ AEP Query Service SQL: |
     AND _acp_system_metadata.ingestTime < $report_end_ms
     AND timestamp >= $report_start
     AND timestamp < $report_end
-    AND NULLIF(TRIM(_id), '') IS NOT NULL
-    AND COALESCE(_openkpis.trafficType, '') NOT IN ('internal', 'bot')
+    AND _id IS NOT NULL
+    AND TRIM(_id) <> ''
 
 Calculation Notes: |
-  1️⃣ Count each click once regardless of the number of products shown. Count separate repeat clicks individually.
-  2️⃣ Require a unique ID per click. Exclude missing IDs and reuse the original ID and click details on retries.
-  3️⃣ Exclude traffic classified as internal or bot when the click occurred.
-  4️⃣ Count clicks from the reporting period start up to, but excluding, its end using the original click time.
+  1️⃣ Count each click ID once, regardless of item count. Give each repeat click a new ID.
+  2️⃣ Exclude clicks with missing or blank IDs. Retries reuse the original ID and click time.
+  3️⃣ Exclude staff and bots before collection, along with paid ads, email links and product recommendations.
+  4️⃣ Use the original click time from the reporting period start up to, but excluding, its end.
   5️⃣ Count only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ Merchandising compares clicks across placements to decide which offers deserve homepage space.
-  2️⃣ Marketing refreshes a banner when clicks decline despite steady promotion views.
-  3️⃣ Merchandising compares clicks with promotion views to choose offers for placement tests.
+  1️⃣ Merchandisers compare clicks by placement to decide which offers to feature on the homepage.
+  2️⃣ Marketing teams replace a banner when clicks decline despite steady promotion views.
+  3️⃣ Merchandisers compare clicks with promotion views to choose which designs to test.
 
 Dependencies:
   Events: [promotion-click]
 
 Source Data: [Digital Analytics]
 
-Report Attributes: [Promotion ID, Promotion name, Creative name, Creative slot, Click date]
+Report Attributes: [Promotion ID, Promotion Name, Creative Name, Creative Slot]
 
-Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Creative Placement Comparison]
+Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Promotion Placement Analysis]
 
 Segment Eligibility: |
   Creative Slot EQUALS "homepage_hero_1"
@@ -221,5 +217,5 @@ Created At: 2026-12-19T02:10:35.091+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-12-19T06:09:17.3+00:00
+Last Modified At: 2026-12-26T02:09:47.47+00:00
 
