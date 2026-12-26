@@ -1,5 +1,5 @@
 # Metric: Promotion Clicks
-# Generated: 2026-12-26T02:09:47.840Z
+# Generated: 2026-12-26T18:09:37.972Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
@@ -9,11 +9,11 @@ Aliases: [Internal Promotion Clicks, Promo Clicks, Internal Campaign Clicks]
 Formula: Total internal promotion clicks
 
 Description: |
-  The number of times shoppers click or tap internal promotions, such as banners and featured offers. It shows which promotions attract shopper interest.
+  Number of times shoppers click or tap an internal promotion, such as a banner or featured offer. It shows which promotions attract shopper interest.
 
 Category: Engagement
 
-Tags: [internal promotions, merchandising, product discovery, banner engagement]
+Tags: [Internal promotions, Merchandising, Product discovery, Banner engagement]
 
 Industry: [E-commerce, Retail]
 
@@ -32,10 +32,10 @@ Measure Type: Counter
 Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  select_promotion — records a click or tap on an internal promotion
+  select_promotion — records a shopper's click or tap on an internal promotion
 
 Adobe Event: |
-  web.webinteraction.linkClicks — records an internal promotion link click or tap
+  web.webinteraction.linkClicks — records a link activation identified as an internal promotion click
 
 W3 Data Layer: |
   {
@@ -44,22 +44,23 @@ W3 Data Layer: |
         {
           "eventInfo": {
             "eventName": "select_promotion",
+            "eventId": "promo-click-8c71f42a",
             "eventAction": "Internal Promotion Click",
-            "eventId": "promo-click-8f24c91a",
+            "type": "click",
             "timeStamp": "2026-09-20T14:43:19.804Z"
           },
           "attributes": {
-            "promotion_id": "PROMO_SUMMER30_2026",
-            "promotion_name": "Summer Sale 30% Off",
-            "creative_name": "summer_sale_hero_banner_v2",
-            "creative_slot": "homepage_hero_1"
+            "promotionId": "PROMO_SUMMER30_2026",
+            "promotionName": "Summer Sale 30% Off",
+            "creativeSlot": "homepage_hero_1",
+            "trafficType": "external"
           }
         }
       ],
       "product": [
         {
           "productInfo": {
-            "sku": "SKU_10245",
+            "productID": "SKU_10245",
             "productName": "Linen Shirt"
           }
         }
@@ -71,12 +72,9 @@ GA4 Data Layer: |
   [
     {
       "event": "select_promotion",
-      "event_id": "promo-click-8f24c91a",
+      "event_id": "promo-click-8c71f42a",
       "occurred_at": "2026-09-20T14:43:19.804Z",
-      "promotion_id": "PROMO_SUMMER30_2026",
-      "promotion_name": "Summer Sale 30% Off",
-      "creative_name": "summer_sale_hero_banner_v2",
-      "creative_slot": "homepage_hero_1",
+      "traffic_type": "external",
       "ecommerce": {
         "items": [
           {
@@ -84,7 +82,6 @@ GA4 Data Layer: |
             "item_name": "Linen Shirt",
             "promotion_id": "PROMO_SUMMER30_2026",
             "promotion_name": "Summer Sale 30% Off",
-            "creative_name": "summer_sale_hero_banner_v2",
             "creative_slot": "homepage_hero_1"
           }
         ]
@@ -97,15 +94,15 @@ Adobe Client Data Layer: |
     {
       "event": "web.webinteraction.linkClicks",
       "eventInfo": {
-        "eventId": "promo-click-8f24c91a",
+        "eventId": "promo-click-8c71f42a",
         "timestamp": "2026-09-20T14:43:19.804Z",
-        "eventName": "Internal Promotion Click"
+        "name": "Internal Promotion Click"
       },
       "data": {
         "promotionId": "PROMO_SUMMER30_2026",
         "promotionName": "Summer Sale 30% Off",
-        "creativeName": "summer_sale_hero_banner_v2",
-        "creativeSlot": "homepage_hero_1"
+        "creativeSlot": "homepage_hero_1",
+        "trafficType": "external"
       },
       "productListItems": [
         {
@@ -119,7 +116,7 @@ Adobe Client Data Layer: |
 XDM Mapping: |
   [
     {
-      "_id": "promo-click-8f24c91a",
+      "_id": "promo-click-8c71f42a",
       "timestamp": "2026-09-20T14:43:19.804Z",
       "eventType": "web.webinteraction.linkClicks",
       "web": {
@@ -128,12 +125,10 @@ XDM Mapping: |
         }
       },
       "_openkpis": {
-        "promotion": {
-          "promotionId": "PROMO_SUMMER30_2026",
-          "promotionName": "Summer Sale 30% Off",
-          "creativeName": "summer_sale_hero_banner_v2",
-          "creativeSlot": "homepage_hero_1"
-        }
+        "promotionId": "PROMO_SUMMER30_2026",
+        "promotionName": "Summer Sale 30% Off",
+        "creativeSlot": "homepage_hero_1",
+        "trafficType": "external"
       },
       "productListItems": [
         {
@@ -148,55 +143,54 @@ Google Analytics SQL: |
   WITH clicks AS (
     SELECT
       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS click_id,
-      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS clicked_at
-    FROM `project.analytics_123456789.events_*`
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS clicked_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') AS traffic_type
+    FROM `project.analytics.events_*`
     WHERE event_name = 'select_promotion'
-      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
-                            AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
       AND event_timestamp < UNIX_MICROS(@report_end)
   )
   SELECT COUNT(DISTINCT click_id) AS promotion_clicks
   FROM clicks
   WHERE clicked_at >= @report_start
     AND clicked_at < @report_end
-    AND click_id IS NOT NULL
-    AND TRIM(click_id) <> ''
+    AND NULLIF(TRIM(click_id), '') IS NOT NULL
+    AND COALESCE(traffic_type, '') NOT IN ('internal', 'bot')
 
 AEP Query Service SQL: |
-  -- Configure drop_system_columns=false and bind report_end_ms to the report end in epoch milliseconds.
   SELECT COUNT(DISTINCT _id) AS promotion_clicks
   FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
   WHERE eventType = 'web.webinteraction.linkClicks'
     AND web.webInteraction.name = 'Internal Promotion Click'
-    AND _acp_system_metadata.ingestTime < $report_end_ms
+    AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
     AND timestamp >= $report_start
     AND timestamp < $report_end
-    AND _id IS NOT NULL
-    AND TRIM(_id) <> ''
+    AND NULLIF(TRIM(_id), '') IS NOT NULL
+    AND COALESCE(_openkpis.trafficType, '') NOT IN ('internal', 'bot')
 
 Calculation Notes: |
-  1️⃣ Count each click ID once, regardless of item count. Give each repeat click a new ID.
-  2️⃣ Exclude clicks with missing or blank IDs. Retries reuse the original ID and click time.
-  3️⃣ Exclude staff and bots before collection, along with paid ads, email links and product recommendations.
+  1️⃣ Count each distinct click ID once, regardless of item count. Assign a new ID to each repeat click.
+  2️⃣ Exclude clicks with missing or blank event IDs.
+  3️⃣ Exclude traffic classified as internal or bot at the time of the click.
   4️⃣ Use the original click time from the reporting period start up to, but excluding, its end.
-  5️⃣ Count only events received by each analytics platform before the reporting period ended.
+  5️⃣ Include events received by each analytics platform before the reporting period ended. Coverage may differ.
 
 Business Use Case: |
-  1️⃣ Merchandisers compare clicks by placement to decide which offers to feature on the homepage.
-  2️⃣ Marketing teams replace a banner when clicks decline despite steady promotion views.
-  3️⃣ Merchandisers compare clicks with promotion views to choose which designs to test.
+  1️⃣ Merchandising compares clicks by creative slot to decide where to feature the next offer.
+  2️⃣ Marketing refreshes a promotion when clicks decline despite steady promotion views.
+  3️⃣ Merchandising compares clicks with promotion views before expanding a banner campaign.
 
 Dependencies:
   Events: [promotion-click]
 
 Source Data: [Digital Analytics]
 
-Report Attributes: [Promotion ID, Promotion Name, Creative Name, Creative Slot]
+Report Attributes: [Promotion ID, Promotion name, Creative slot, Click date]
 
-Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Promotion Placement Analysis]
+Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Promotion Engagement Trends]
 
 Segment Eligibility: |
-  Creative Slot EQUALS "homepage_hero_1"
+  Promotion ID EXISTS
 
 Related Metrics: [promotion-views, ad-clicks, email-clicks]
 
@@ -217,5 +211,5 @@ Created At: 2026-12-19T02:10:35.091+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-12-26T02:09:47.47+00:00
+Last Modified At: 2026-12-26T18:09:37.69+00:00
 
