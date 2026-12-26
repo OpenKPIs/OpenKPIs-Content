@@ -1,175 +1,154 @@
 # Dimension: Delivery Notification Type
-# Generated: 2026-10-11T14:54:40.816Z
+# Generated: 2026-12-26T01:34:05.888Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Dimension Name: Delivery Notification Type
+Aliases: [Shipping Notification Type, Shipment Notification Type, Delivery Message Type]
+
 
 Description: |
-  Stage of the shipping message sent to a customer: shipped, out_for_delivery, delivered, delayed or delivery_exception. Sent as notification_type on notification_open; channel is a separate field.
+  The shipment update communicated in an opened delivery notification, such as a dispatch, delay or delivery confirmation. It helps teams compare engagement across shipment stages.
 
-Category: Operations
+Category: Operational Efficiency
 
-Tags: [dimension, E-commerce: Post-Purchase Logistics & Fulfillment]
+Tags: [delivery notifications, shipment updates, post-purchase, message engagement]
 
-Industry: E-commerce
+Industry: [E-commerce, Automotive, Telecommunications, Manufacturing, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Engagement
+Journey / Navigation Area: [Fulfillment, Post-Purchase]
+
+Owning Function: Customer Support
 
 Scope: Event
 
+Measurement Channels: [Marketing Messaging, Mobile App, Web]
+
 Data Type: string
 
-Aggregation Window: Event, Daily, Weekly, Monthly
 
 GA4 Event: |
-  notification_open
+  shipment_notification_open — records the shipment update and channel for each delivery notification opened
 
 Adobe Event: |
-  notificationOpen
+  shipment_notification_open — records the shipment update and channel for each delivery notification opened
 
 W3 Data Layer: |
   {
-    "event": [
-      {
-        "eventInfo": {
-          "eventName": "notification_open"
-        },
-        "attributes": {
-          "notification_type": "delivered",
-          "message_channel": "email",
-          "message_id": "msg-1",
-          "shipment_id": "SHP-1",
-          "machine_open": false
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "shipment_notification_open",
+            "eventId": "open-7f32ab91",
+            "timeStamp": "2026-10-16T12:00:00Z"
+          },
+          "attributes": {
+            "notificationType": "delayed",
+            "messageChannel": "push"
+          }
         }
-      }
-    ]
+      ]
+    }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "notification_open",
-    "notification_type": "delivered",
-    "message_channel": "email",
-    "message_id": "msg-1",
-    "shipment_id": "SHP-1",
-    "machine_open": false
-  }
+  [
+    {
+      "event": "shipment_notification_open",
+      "event_id": "open-7f32ab91",
+      "occurred_at": "2026-10-16T12:00:00Z",
+      "notification_type": "delayed",
+      "message_channel": "push"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "notificationOpen",
-    "eventInfo": {
-      "notification_type": "delivered",
-      "message_channel": "email",
-      "message_id": "msg-1",
-      "shipment_id": "SHP-1",
-      "machine_open": false
+  [
+    {
+      "event": "shipment_notification_open",
+      "eventInfo": {
+        "eventId": "open-7f32ab91",
+        "timestamp": "2026-10-16T12:00:00Z",
+        "notificationType": "delayed",
+        "messageChannel": "push"
+      }
     }
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "notificationOpen",
-    "_tenantId": {
-      "notificationType": "delivered",
-      "messageChannel": "email",
-      "messageId": "msg-1",
-      "shipmentId": "SHP-1",
-      "machineOpen": false
+  [
+    {
+      "_id": "open-7f32ab91",
+      "timestamp": "2026-10-16T12:00:00Z",
+      "eventType": "shipment_notification_open",
+      "_openkpis": {
+        "notificationType": "delayed",
+        "messageChannel": "push"
+      }
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  -- Relative reporting window: last 90 complete days
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- One row per notification_open with its parameters pivoted out of event_params
   WITH opens AS (
     SELECT
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'message_id') AS message_id,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'shipment_id') AS shipment_id,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'notification_type') AS notification_type
-    FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-      AND event_name = 'notification_open'
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS opened_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'notification_type') AS notification_type,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'message_channel') AS message_channel
+    FROM `project.analytics_123456789.events_*`
+    WHERE event_name = 'shipment_notification_open'
+      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
+        AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  
-  -- Map to the fixed list (missing or unmapped = (not set)); exclude out-of-scope messages with no listed type and no shipment_id
-  SELECT
-    message_id,
-    shipment_id,
-    CASE WHEN notification_type IN ('shipped', 'out_for_delivery', 'delivered', 'delayed', 'delivery_exception')
-         THEN notification_type ELSE '(not set)' END AS notification_type
+  SELECT DISTINCT event_id, opened_at, notification_type, message_channel
   FROM opens
-  WHERE notification_type IN ('shipped', 'out_for_delivery', 'delivered', 'delayed', 'delivery_exception')
-     OR shipment_id IS NOT NULL;
+  WHERE opened_at >= @report_start
+    AND opened_at < @report_end
+    AND event_id IS NOT NULL
+    AND event_id <> ''
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Relative reporting window: last 90 complete days
-  WITH params AS (
-    SELECT date_sub(current_date(), 90) AS start_date,
-           date_sub(current_date(), 1) AS end_date
-  ),
-  
-  -- One row per notificationOpen with its tenant fields
-  opens AS (
-    SELECT
-      _tenantId.messageId AS message_id,
-      _tenantId.shipmentId AS shipment_id,
-      _tenantId.notificationType AS notification_type
-    FROM aep_web_events, params
-    WHERE eventType = 'notificationOpen'
-      AND to_date(timestamp) BETWEEN params.start_date AND params.end_date
-  )
-  
-  -- Map to the fixed list (missing or unmapped = (not set)); exclude out-of-scope messages with no listed type and no shipment_id
-  SELECT
-    message_id,
-    shipment_id,
-    CASE WHEN notification_type IN ('shipped', 'out_for_delivery', 'delivered', 'delayed', 'delivery_exception')
-         THEN notification_type ELSE '(not set)' END AS notification_type
-  FROM opens
-  WHERE notification_type IN ('shipped', 'out_for_delivery', 'delivered', 'delayed', 'delivery_exception')
-     OR shipment_id IS NOT NULL;
+  -- Configure drop_system_columns=false before execution. Bind report_end_epoch_ms to the same UTC report end.
+  SELECT DISTINCT
+    _id AS event_id,
+    timestamp AS opened_at,
+    _openkpis.notificationType AS notification_type,
+    _openkpis.messageChannel AS message_channel
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'shipment_notification_open'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND _id IS NOT NULL
+    AND _id <> ''
 
 Calculation Notes: |
-  1️⃣ Source: the notification_type parameter on the notification_open event. One value per opened message.
-  2️⃣ Values: shipped, out_for_delivery, delivered, delayed, delivery_exception. A missing or unmapped value reports as (not set).
-  3️⃣ Map each ESP flow or template ID to the fixed list at send time; never infer the type from subject line text.
-  4️⃣ Out of scope: order confirmation, pickup-ready, return and marketing templates (no listed type, no shipment_id) are excluded, not (not set).
-  5️⃣ Event scope: the value describes one message. Resend and machine-open counting rules belong to Delivery Notifications Opened.
+  1️⃣ Use the shipment update assigned to the message template at send time, preserving the collected value.
+  2️⃣ Exclude order confirmations, pickup notices, return messages and marketing messages from the open event.
+  3️⃣ Require a unique event ID per open and an unchanged snapshot on retries. Report identical retries once.
+  4️⃣ Include opens from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ Customer Service: when WISMO contacts rise after shipped messages, adds the tracking link and ETA to that template.
-  2️⃣ Marketing: when delayed messages show a low open rate, moves them from email to SMS or push.
-  3️⃣ Customer Service: when delivery_exception sends spike for one carrier, escalates to that carrier's account manager.
-  4️⃣ Merchandising: when delivered messages hold a high open rate, tests a review request or cross-sell block in them.
+  1️⃣ Customer Support revises delay notices when customers frequently ask for a new delivery date.
+  2️⃣ Fulfillment teams investigate a rise in opened exception notices to identify shipment problems.
+  3️⃣ Marketing teams compare opens by channel before changing how they send delivery updates.
 
 Dependencies:
-  Events: [notification-open, shipment-notification-open]
-  Metrics: [delivery-notifications-sent, delivery-notifications-opened]
+  Events: [shipment-notification-open]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Marketing Platform, Digital Analytics]
 
-Report Attributes: |
-  Carrier; Shipment Status; Delivery Exception Type; Device Category; Delivery Region
-
-Dashboard Usage: [Post-Purchase Communications, Delivery Experience & WISMO]
+Report Attributes: [Message Channel, Delivery Notification Type, Notification Open Time]
 
 Segment Eligibility: |
-  true
+  Delivery Notification Type EQUALS "delayed"
 
-Related Dimensions: [shipment-status, delivery-exception-type, delivery-confirmation-method, carrier, delivery-sla-status, order-status, delivery-attempt-number]
+Related Dimensions: [shipment-status, delivery-exception-type, delivery-sla-status]
 
 
 Data Sensitivity: Internal
@@ -178,11 +157,15 @@ Contains PII: No
 
 Status: published
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
 Created At: 2026-10-11T13:25:47.854+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T14:54:40.473+00:00
+Last Modified At: 2026-12-26T01:34:05.282+00:00
 
