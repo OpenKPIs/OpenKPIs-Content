@@ -1,181 +1,148 @@
 # Dimension: Cart Abandonment Reason
-# Generated: 2026-10-11T01:58:04.734Z
+# Generated: 2026-12-26T05:06:39.053Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Dimension Name: Cart Abandonment Reason
+Aliases: [Abandonment Reason, Checkout Abandonment Reason, Reason for Cart Abandonment]
+
 
 Description: |
-  Shopper-stated reason for leaving a cart or checkout without ordering, coded to Baymard categories such as extra costs, account required or slow delivery. Taken from exit and post-abandonment surveys.
+  The primary reason a shopper gives in a survey for leaving a cart or checkout without placing an order. It helps teams identify barriers to completing a purchase.
 
 Category: Conversion
 
-Tags: [dimension, E-commerce: Cart & Checkout Funnel Analytics]
+Tags: [cart abandonment, checkout, shopper feedback, exit survey]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Checkout
+Journey / Navigation Area: [Checkout, Cart]
+
+Owning Function: Product Management
 
 Scope: Event
 
+Measurement Channels: [Mobile App, Web]
+
 Data Type: string
 
-Aggregation Window: Daily, Weekly, Monthly
 
 GA4 Event: |
-  submit_form
+  cart_abandonment_survey_submitted — records the shopper’s primary reason for leaving the cart or checkout
 
 Adobe Event: |
-  form_submit
+  cart_abandonment_survey_submitted — records the shopper’s primary reason for leaving the cart or checkout
 
 W3 Data Layer: |
   {
-    "event": [
-      {
-        "eventInfo": {
-          "eventName": "form_submit"
-        },
-        "attributes": {
-          "formType": "cart_abandonment_survey",
-          "abandonmentReason": "extra_costs"
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "cart_abandonment_survey_submitted",
+            "eventId": "survey-8f42c91d",
+            "timeStamp": "2026-11-18T14:30:00Z"
+          },
+          "attributes": {
+            "abandonmentReason": "extra_costs"
+          }
         }
-      }
-    ]
+      ]
+    }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "submit_form",
-    "form_type": "cart_abandonment_survey",
-    "abandonment_reason": "extra_costs"
-  }
+  [
+    {
+      "event": "cart_abandonment_survey_submitted",
+      "event_id": "survey-8f42c91d",
+      "occurred_at": "2026-11-18T14:30:00Z",
+      "abandonment_reason": "extra_costs"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "form_submit",
-    "form": {
-      "formType": "cart_abandonment_survey",
-      "abandonmentReason": "extra_costs"
+  [
+    {
+      "event": "cart_abandonment_survey_submitted",
+      "eventInfo": {
+        "eventId": "survey-8f42c91d",
+        "timestamp": "2026-11-18T14:30:00Z"
+      },
+      "data": {
+        "abandonmentReason": "extra_costs"
+      }
     }
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "form_submit",
-    "_tenantId": {
-      "formType": "cart_abandonment_survey",
-      "abandonmentReason": "extra_costs"
+  [
+    {
+      "_id": "survey-8f42c91d",
+      "timestamp": "2026-11-18T14:30:00Z",
+      "eventType": "cart_abandonment_survey_submitted",
+      "_openkpis": {
+        "abandonmentReason": "extra_costs"
+      }
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- Cart abandonment survey responses (submit_form, form_type = cart_abandonment_survey); a missing reason is (not set)
   WITH responses AS (
     SELECT
-      user_pseudo_id,
-      event_timestamp,
-      COALESCE(NULLIF((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'abandonment_reason'), ''), '(not set)') AS abandonment_reason
-    FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-      AND event_name = 'submit_form'
-      AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'form_type') = 'cart_abandonment_survey'
-  ),
-  -- Purchases, read one day past end_date so late responses get their full 24-hour window
-  purchases AS (
-    SELECT DISTINCT user_pseudo_id, event_timestamp
-    FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', DATE_ADD(end_date, INTERVAL 1 DAY))
-      AND event_name = 'purchase'
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS response_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS submitted_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'abandonment_reason') AS abandonment_reason
+    FROM `{{GA4_PROJECT}}.{{GA4_DATASET}}.events_*`
+    WHERE event_name = 'cart_abandonment_survey_submitted'
+      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
+        AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  -- Abandonment reason per kept response: only responses with no purchase by the same shopper within 24 hours after it
-  SELECT
-    r.user_pseudo_id,
-    TIMESTAMP_MICROS(r.event_timestamp) AS response_ts,
-    r.abandonment_reason
-  FROM responses AS r
-  LEFT JOIN purchases AS p
-    ON p.user_pseudo_id = r.user_pseudo_id
-   AND p.event_timestamp > r.event_timestamp
-   AND p.event_timestamp <= r.event_timestamp + 86400000000
-  WHERE p.user_pseudo_id IS NULL;
+  SELECT DISTINCT response_id, submitted_at, abandonment_reason
+  FROM responses
+  WHERE submitted_at >= @report_start
+    AND submitted_at < @report_end
+    AND response_id IS NOT NULL
+    AND response_id <> ''
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Reporting window: last 90 days up to yesterday
-  WITH params AS (
-    SELECT date_sub(current_date(), 90) AS start_date, date_sub(current_date(), 1) AS end_date
-  ),
-  -- Cart abandonment survey responses (form_submit, formType = cart_abandonment_survey); a missing reason is (not set)
-  responses AS (
-    SELECT
-      e.identityMap['ECID'][0].id AS ecid,
-      e.timestamp AS response_ts,
-      COALESCE(NULLIF(e._tenantId.abandonmentReason, ''), '(not set)') AS abandonment_reason
-    FROM your_experience_event_dataset AS e
-    CROSS JOIN params AS p
-    WHERE CAST(e.timestamp AS DATE) BETWEEN p.start_date AND p.end_date
-      AND e.eventType = 'form_submit'
-      AND e._tenantId.formType = 'cart_abandonment_survey'
-  ),
-  -- Purchases, read one day past end_date so late responses get their full 24-hour window
-  purchases AS (
-    SELECT DISTINCT e.identityMap['ECID'][0].id AS ecid, e.timestamp AS purchase_ts
-    FROM your_experience_event_dataset AS e
-    CROSS JOIN params AS p
-    WHERE CAST(e.timestamp AS DATE) BETWEEN p.start_date AND date_add(p.end_date, 1)
-      AND e.commerce.purchases.value > 0
-  )
-  -- Abandonment reason per kept response: only responses with no purchase by the same shopper within 24 hours after it
-  SELECT
-    r.ecid,
-    r.response_ts,
-    r.abandonment_reason
-  FROM responses AS r
-  LEFT JOIN purchases AS pu
-    ON pu.ecid = r.ecid
-   AND pu.purchase_ts > r.response_ts
-   AND pu.purchase_ts <= r.response_ts + INTERVAL 24 HOURS
-  WHERE pu.ecid IS NULL;
+  -- Configure drop_system_columns=false and bind report_end_ms to the report end in epoch milliseconds.
+  SELECT DISTINCT
+    _id AS response_id,
+    timestamp AS submitted_at,
+    _openkpis.abandonmentReason AS abandonment_reason
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'cart_abandonment_survey_submitted'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_MS}}
+    AND timestamp >= {{REPORT_START}}
+    AND timestamp < {{REPORT_END}}
+    AND _id IS NOT NULL
+    AND _id <> ''
 
 Calculation Notes: |
-  1️⃣ Values (Baymard): extra_costs, account_required, slow_delivery, payment_security, complex_checkout, total_cost_unclear, site_error.
-  2️⃣ Also: returns_policy, payment_options, card_declined, just_browsing, other, (not set). Map survey labels to these codes; never store free text.
-  3️⃣ One primary reason per response. Multi-select surveys keep the shopper's first choice.
-  4️⃣ Source: submit_form with form_type = cart_abandonment_survey, from the cart/checkout exit-intent prompt or the abandoned-cart email survey.
-  5️⃣ Keep only responses from shoppers with no purchase within 24 hours of the response; shoppers who come back and buy are excluded.
-  6️⃣ just_browsing is a valid code: the shopper had no intent to buy. Keep it as is; never remap it to other.
-  7️⃣ (not set) means a submitted survey with a blank reason. Shoppers who skip the survey send no submit_form and have no row.
+  1️⃣ Require one immutable response per unique event ID. Collapse identical retries and exclude missing IDs.
+  2️⃣ Capture the first selected reason as a survey code, never free text. Preserve just_browsing as its own code.
+  3️⃣ The survey assigns (not set) to blank submissions. Skipping the survey creates no response.
+  4️⃣ Use submission time from the reporting period start up to, but excluding, its end. Later purchases do not change it.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ Checkout product team: when extra_costs or total_cost_unclear leads, shows shipping and tax earlier in the cart.
-  2️⃣ Product owner: when account_required share rises, moves guest checkout ahead of sign-in.
-  3️⃣ Payments team: when payment_options or card_declined grows, reviews wallet and BNPL coverage and decline rules.
-  4️⃣ CRM marketing: tailors abandoned-cart emails by reason, e.g. a free-shipping offer for extra_costs.
+  1️⃣ Checkout teams show shipping and tax earlier when unexpected costs become the leading reason.
+  2️⃣ Product managers prioritize guest checkout when more shoppers report that an account is required.
+  3️⃣ Payments teams review available payment methods when shoppers frequently report limited options.
 
-Dependencies:
-  Events: [purchase]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Survey or Voice of Customer, Digital Analytics]
 
-Report Attributes: |
-  device-category; checkout-type; traffic-source; new-vs-returning-user; payment-method; shipping-tier
-
-Dashboard Usage: [Cart & Checkout Funnel, Checkout Friction Analysis, Abandoned Cart Recovery]
+Report Attributes: [Survey submission date, Cart Abandonment Reason]
 
 Segment Eligibility: |
-  true
+  Cart Abandonment Reason EQUALS "extra_costs"
 
-Related Dimensions: [checkout-error-type, return-reason, checkout-type, payment-method, shipping-tier]
+Related Dimensions: [checkout-error-type, checkout-type, payment-method]
 
 
 Data Sensitivity: Internal
@@ -184,11 +151,15 @@ Contains PII: No
 
 Status: draft
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
-Created At: 2026-10-11T01:57:54.987+00:00
+Created At: 2026-12-26T05:06:33.729+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-10-11T01:58:04.479+00:00
+Last Modified At: 2026-12-26T05:06:38.705+00:00
 
