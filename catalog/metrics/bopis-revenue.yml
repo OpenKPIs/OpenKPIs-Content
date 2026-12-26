@@ -1,242 +1,268 @@
 # Metric: BOPIS Revenue
-# Generated: 2026-10-11T03:17:53.416Z
+# Generated: 2026-12-26T06:10:11.148Z
 # Contributed by: devyendarm
-# Last modified by: devyendarm
+# Last modified by: devyendarm@gmail.com
 
 Metric Name: BOPIS Revenue
-Formula: SUM(items.price × items.quantity) on purchase events WHERE fulfillment_method IN ('store_pickup', 'curbside'), deduplicated by transaction_id, by purchase date
+Aliases: [Buy Online Pick Up In Store Revenue, Click and Collect Revenue, Store Pickup Revenue]
+
+Formula: Total confirmed BOPIS merchandise revenue
 
 Description: |
-  Merchandise revenue at discounted unit price × quantity (item discounts netted; tax and shipping excluded) of online orders placed for store or curbside pickup. Revenue counterpart of BOPIS Orders.
+  Merchandise revenue from confirmed online orders for in-store or curbside pickup, after item discounts and excluding tax and shipping. It shows pickup sales before refunds or cancellations.
 
-Category: Monetization
+Category: Revenue & Monetization
 
-Tags: [metric, Retail: Omnichannel (BOPIS - Buy Online Pick Up In Store)]
+Tags: [BOPIS, store pickup, curbside pickup, omnichannel sales]
 
-Industry: Retail
+Industry: [Retail, E-commerce]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Monetization
+Journey / Navigation Area: [Fulfillment, Purchase]
+
+Owning Function: E-commerce Operations
 
 Scope: Event
 
+Measurement Channels: [Mobile App, Web]
+
 Measure Type: Currency
 
-Aggregation Window: Daily, Weekly, Monthly
+Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  purchase
+  purchase — confirms online merchandise sales and the selected fulfillment method
 
 Adobe Event: |
-  purchase
+  commerce.purchases — confirms online merchandise sales and the selected fulfillment method
 
 W3 Data Layer: |
   {
-    "transaction": {
-      "transactionID": "txn-1",
-      "total": {
-        "basePrice": 100,
-        "currency": "USD"
-      },
-      "attributes": {
-        "fulfillmentMethod": "store_pickup",
-        "storeID": "store-1",
-        "trafficType": "external"
-      },
-      "item": [
+    "digitalData": {
+      "event": [
         {
-          "productInfo": {
-            "productID": "SKU-1",
-            "productName": "item"
-          },
-          "quantity": 1,
-          "price": {
-            "basePrice": 100
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "purchase-US01-ORD12345",
+            "timeStamp": "2026-10-29T12:00:00Z"
           }
         }
-      ]
+      ],
+      "transaction": {
+        "transactionID": "US01-ORD12345",
+        "attributes": {
+          "fulfillmentMethod": "store_pickup",
+          "trafficType": "external",
+          "currency": "USD",
+          "merchandiseValue": 119.98
+        },
+        "item": [
+          {
+            "productInfo": {
+              "productID": "SKU123"
+            },
+            "quantity": 2,
+            "price": 44.99,
+            "attributes": {
+              "lineTotal": 89.98
+            }
+          },
+          {
+            "productInfo": {
+              "productID": "SKU456"
+            },
+            "quantity": 3,
+            "price": 10,
+            "attributes": {
+              "lineTotal": 30
+            }
+          }
+        ]
+      }
     }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "purchase",
-    "fulfillment_method": "store_pickup",
-    "traffic_type": "external",
-    "ecommerce": {
-      "transaction_id": "txn-1",
-      "currency": "USD",
-      "value": 100,
-      "tax": 0,
-      "shipping": 0,
-      "items": [
+  [
+    {
+      "event": "purchase",
+      "event_id": "purchase-US01-ORD12345",
+      "occurred_at": "2026-10-29T12:00:00Z",
+      "fulfillment_method": "store_pickup",
+      "traffic_type": "external",
+      "ecommerce": {
+        "transaction_id": "US01-ORD12345",
+        "currency": "USD",
+        "value": 119.98,
+        "items": [
+          {
+            "item_id": "SKU123",
+            "quantity": 2,
+            "price": 44.99
+          },
+          {
+            "item_id": "SKU456",
+            "quantity": 3,
+            "price": 10
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "purchase-US01-ORD12345",
+        "timestamp": "2026-10-29T12:00:00Z",
+        "fulfillmentMethod": "store_pickup",
+        "trafficType": "external"
+      },
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "US01-ORD12345",
+          "currencyCode": "USD"
+        }
+      },
+      "productListItems": [
         {
-          "item_id": "SKU-1",
-          "item_name": "item",
-          "price": 100,
-          "quantity": 1,
-          "location_id": "store-1"
+          "SKU": "SKU123",
+          "quantity": 2,
+          "priceTotal": 89.98
+        },
+        {
+          "SKU": "SKU456",
+          "quantity": 3,
+          "priceTotal": 30
         }
       ]
     }
-  }
-
-Adobe Client Data Layer: |
-  {
-    "event": "purchase",
-    "eventInfo": {
-      "fulfillmentMethod": "store_pickup",
-      "trafficType": "external"
-    },
-    "_tenantId": {
-      "storeID": "store-1"
-    },
-    "commerce": {
-      "purchases": {
-        "value": 1
-      },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
-      }
-    },
-    "productListItems": [
-      {
-        "SKU": "SKU-1",
-        "name": "item",
-        "quantity": 1,
-        "priceTotal": 100
-      }
-    ]
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "commerce.purchases",
-    "commerce": {
-      "purchases": {
-        "value": 1
+  [
+    {
+      "_id": "purchase-US01-ORD12345",
+      "timestamp": "2026-10-29T12:00:00Z",
+      "eventType": "commerce.purchases",
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "US01-ORD12345",
+          "currencyCode": "USD"
+        }
       },
-      "order": {
-        "purchaseID": "txn-1",
-        "currencyCode": "USD"
+      "productListItems": [
+        {
+          "SKU": "SKU123",
+          "quantity": 2,
+          "priceTotal": 89.98
+        },
+        {
+          "SKU": "SKU456",
+          "quantity": 3,
+          "priceTotal": 30
+        }
+      ],
+      "_openkpis": {
+        "fulfillmentMethod": "store_pickup",
+        "trafficType": "external"
       }
-    },
-    "productListItems": [
-      {
-        "SKU": "SKU-1",
-        "quantity": 1,
-        "priceTotal": 100
-      }
-    ],
-    "_tenantId": {
-      "fulfillmentMethod": "store_pickup",
-      "storeID": "store-1",
-      "trafficType": "external"
     }
-  }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  DECLARE start_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY);
-  DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY);
-  
-  -- Purchase events with fulfillment method, traffic type and item revenue (price x quantity, tax and shipping excluded) in the reporting currency via price_in_usd
+  -- Bind UTC bounds, one currency and its source scale (0–9). Absolute line, order and report totals must be below 10^29.
+  -- Bind max_clock_skew_days only to a documented nonnegative bound on early receipt. Otherwise bind NULL.
+  -- Require immutable retries and globally unique transaction IDs. Prefix local IDs by storefront and split fulfillment groups upstream.
   WITH purchases AS (
-    SELECT
-      PARSE_DATE('%Y%m%d', event_date) AS purchase_date,
-      event_timestamp,
-      ecommerce.transaction_id AS transaction_id,
+    SELECT ecommerce.transaction_id AS transaction_id,
+      (SELECT SAFE_CAST(value.string_value AS TIMESTAMP) FROM UNNEST(event_params) WHERE key = 'occurred_at') AS confirmed_at,
       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'fulfillment_method') AS fulfillment_method,
       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') AS traffic_type,
-      (SELECT SUM(i.price_in_usd * i.quantity) FROM UNNEST(items) AS i) AS item_revenue
-    FROM `your-project.analytics_123456789.events_*`
-    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', start_date) AND FORMAT_DATE('%Y%m%d', end_date)
-      AND event_name = 'purchase'
-      AND ecommerce.transaction_id IS NOT NULL
-  ),
-  -- Keep only the first purchase event per transaction_id (drops confirmation-page reload fires)
-  first_purchase AS (
-    SELECT *
-    FROM purchases
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY event_timestamp) = 1
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'currency') AS currency,
+      (SELECT COALESCE(CAST(ROUND(value.double_value, @currency_scale) AS NUMERIC),
+        ROUND(CAST(value.int_value AS NUMERIC), @currency_scale))
+        FROM UNNEST(event_params) WHERE key = 'value') AS amount,
+      event_timestamp AS receipt_time
+    FROM `project.analytics_123456789.events_*`
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND (@max_clock_skew_days IS NULL OR _TABLE_SUFFIX >= FORMAT_DATE('%Y%m%d',
+        DATE_SUB(DATE_SUB(DATE(@report_start), INTERVAL @max_clock_skew_days DAY), INTERVAL 1 DAY)))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  -- BOPIS revenue by purchase date: store pickup and curbside only, internal traffic excluded
-  SELECT
-    purchase_date,
-    SUM(item_revenue) AS bopis_revenue
-  FROM first_purchase
-  WHERE fulfillment_method IN ('store_pickup', 'curbside')
-    AND (traffic_type IS NULL OR traffic_type != 'internal')
-  GROUP BY purchase_date
-  ORDER BY purchase_date;
+  SELECT currency, SUM(amount) AS bopis_revenue
+  FROM (
+    SELECT currency, amount FROM purchases
+    WHERE confirmed_at >= @report_start AND confirmed_at < @report_end
+      AND NULLIF(TRIM(transaction_id), '') IS NOT NULL
+      AND fulfillment_method IN ('store_pickup', 'curbside')
+      AND (traffic_type IS NULL OR traffic_type <> 'internal') AND currency = @currency
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY receipt_time) = 1
+  ) AS orders
+  GROUP BY currency
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  -- Reporting window: the last 90 complete days
-  WITH params AS (
-    SELECT DATE_SUB(CURRENT_DATE(), 90) AS start_date, DATE_SUB(CURRENT_DATE(), 1) AS end_date
-  ),
-  -- Purchase events with fulfillment method, traffic type and item revenue (productListItems.priceTotal = price x quantity, tax and shipping excluded) in the dataset's reporting currency
-  purchases AS (
-    SELECT
-      CAST(e.timestamp AS DATE) AS purchase_date,
-      e.timestamp AS event_ts,
-      e.commerce.order.purchaseID AS transaction_id,
-      e._tenantId.fulfillmentMethod AS fulfillment_method,
-      e._tenantId.trafficType AS traffic_type,
-      AGGREGATE(e.productListItems, CAST(0 AS DOUBLE), (acc, p) -> acc + p.priceTotal) AS item_revenue
-    FROM aep_web_events_dataset e
-    CROSS JOIN params
-    WHERE e.eventType = 'commerce.purchases'
-      AND CAST(e.timestamp AS DATE) BETWEEN params.start_date AND params.end_date
-      AND e.commerce.order.purchaseID IS NOT NULL
-  ),
-  -- Keep only the first purchase event per transaction_id (drops confirmation-page reload fires)
-  first_purchase AS (
-    SELECT *
-    FROM (
-      SELECT purchases.*, ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY event_ts) AS rn
-      FROM purchases
-    ) ranked
-    WHERE rn = 1
+  -- Set drop_system_columns=false. Bind UTC bounds and the same report end in epoch milliseconds.
+  -- Bind one currency and its source scale (0–9). Absolute line, order and report totals must be below 10^29.
+  -- Require immutable retries and globally unique transaction IDs. Prefix local IDs by storefront and split fulfillment groups upstream.
+  WITH purchases AS (
+    SELECT commerce.order.currencyCode AS currency, productListItems,
+      ROW_NUMBER() OVER (PARTITION BY commerce.order.purchaseID
+        ORDER BY _acp_system_metadata.ingestTime) AS purchase_rank
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'commerce.purchases'
+      AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+      AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+      AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+      AND NULLIF(TRIM(commerce.order.purchaseID), '') IS NOT NULL
+      AND _openkpis.fulfillmentMethod IN ('store_pickup', 'curbside')
+      AND (_openkpis.trafficType IS NULL OR _openkpis.trafficType <> 'internal')
+      AND commerce.order.currencyCode = '{{CURRENCY}}'
   )
-  -- BOPIS revenue by purchase date: store pickup and curbside only, internal traffic excluded
-  SELECT
-    purchase_date,
-    SUM(item_revenue) AS bopis_revenue
-  FROM first_purchase
-  WHERE fulfillment_method IN ('store_pickup', 'curbside')
-    AND (traffic_type IS NULL OR traffic_type != 'internal')
-  GROUP BY purchase_date
-  ORDER BY purchase_date;
+  SELECT currency,
+    SUM(CAST(ROUND(item.priceTotal, {{CURRENCY_SCALE}}) AS DECIMAL(38,9))) AS bopis_revenue
+  FROM (
+    SELECT currency, EXPLODE(productListItems) AS item
+    FROM purchases WHERE purchase_rank = 1
+  ) AS purchase_lines
+  GROUP BY currency
 
 Calculation Notes: |
-  1️⃣ Sum of items.price (discounted unit price, so item discounts are netted) × quantity on purchase events; tax and shipping excluded.,2️⃣ Included when fulfillment_method is store_pickup or curbside, the same filter as BOPIS Orders; ship-to-store and ship-to-home are excluded.,3️⃣ One purchase per transaction_id: duplicate fires from confirmation-page reloads are dropped, keeping the first event.,4️⃣ Split carts need a separate transaction_id per fulfillment group; a single mixed purchase is classed by its one fulfillment_method value.,5️⃣ Booked on the purchase date, not the pickup date; unclaimed, cancelled and refunded orders are not netted out here.,6️⃣ Internal traffic is excluded; amounts are in the reporting currency: GA4 items.price_in_usd, AEP priceTotal as configured for the dataset.
+  1️⃣ Count each globally unique transaction ID once. Give each fulfillment group its own ID and exclude internal traffic.
+  2️⃣ Use the purchase confirmation date. Include the reporting period start and exclude its end.
+  3️⃣ Include events received by each analytics platform before the reporting period ended.
+  4️⃣ Before collection, the source must enforce one decimal scale per currency, up to nine decimal places.
+  5️⃣ GA4 purchase value must exactly equal the sum of all corresponding W3, Adobe and XDM discounted line totals.
 
 Business Use Case: |
-  1️⃣ Sales reviews weekly BOPIS revenue by store and adds pickup staff where pickup value is growing fastest.,2️⃣ Finance reconciles monthly BOPIS revenue with order management and flags stores where tagged revenue drifts.,3️⃣ Marketing compares BOPIS and ship-to-home revenue after a pickup promotion to decide whether to extend it.
+  1️⃣ E-commerce teams compare pickup sales by method to decide where to promote curbside service.
+  2️⃣ Finance investigates gaps between confirmed pickup revenue and commerce platform totals.
+  3️⃣ Store operations adjusts pickup staffing when weekly pickup sales and order counts rise together.
 
 Dependencies:
   Events: [purchase]
   Dimensions: [fulfillment-method, transaction-id, currency]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  fulfillment-method; store-name; pickup-location-type; item-category; device-category; traffic-source
+Report Attributes: [Fulfillment method, Currency, Purchase date]
 
-Dashboard Usage: [Omnichannel Performance, BOPIS Operations, Revenue by Fulfillment Method]
+Recommended Reporting Views: [Pickup Revenue Trends, Omnichannel Sales, Revenue by Fulfillment Method]
 
 Segment Eligibility: |
-  true
+  Fulfillment Method IN ("store_pickup", "curbside")
 
-Related Metrics: [bopis-orders, pickups-completed, average-order-value, items-per-order, curbside-orders, ship-to-store-orders]
+Related Metrics: [bopis-orders, curbside-orders, pickups-completed]
 
 
 Data Sensitivity: Internal
@@ -245,11 +271,15 @@ Contains PII: No
 
 Status: published
 
+Version: 1.0.0
+
+Validation Status: qa_passed
+
 Contributed By: devyendarm
 
 Created At: 2026-10-11T02:13:18.912+00:00
 
-Last Modified By: devyendarm
+Last Modified By: devyendarm@gmail.com
 
-Last Modified At: 2026-10-11T03:17:53.005+00:00
+Last Modified At: 2026-12-26T06:10:10.519+00:00
 
