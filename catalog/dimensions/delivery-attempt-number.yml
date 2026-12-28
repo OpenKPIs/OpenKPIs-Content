@@ -1,19 +1,19 @@
 # Dimension: Delivery Attempt Number
-# Generated: 2026-12-27T05:27:01.276Z
+# Generated: 2026-12-28T13:59:12.521Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Dimension Name: Delivery Attempt Number
 Aliases: [Attempt Number, Delivery Attempt Sequence]
 
-Formula: Delivery attempts per shipment → Delivery attempt number
+Formula: Completed delivery attempts → Delivery attempt number (1, 2, 3 or 4+)
 
 Description: |
-  The delivery attempt number recorded for a shipment, shown as 1, 2, 3 or 4+. It helps teams distinguish first-attempt deliveries from shipments requiring repeated attempts.
+  The latest home delivery attempt for a shipment, shown as 1, 2, 3 or 4+. It helps teams distinguish first-attempt deliveries from repeat attempts.
 
 Category: Operational Efficiency
 
-Tags: [last-mile delivery, redelivery, shipment tracking, carrier performance]
+Tags: [delivery attempts, redelivery, shipment tracking, last-mile delivery]
 
 Industry: [E-commerce, Manufacturing, Retail, Automotive, Telecommunications]
 
@@ -32,10 +32,10 @@ Data Type: string
 Lookback Window: [Configured Lookback]
 
 GA4 Event: |
-  shipment_status_updated — records the shipment's current delivery attempt number and status
+  shipment_status_updated — records the latest delivery attempt count for a shipment
 
 Adobe Event: |
-  shipment_status_updated — records the shipment's current delivery attempt number and status
+  shipment_status_updated — records the latest delivery attempt count for a shipment
 
 W3 Data Layer: |
   {
@@ -44,15 +44,15 @@ W3 Data Layer: |
         {
           "eventInfo": {
             "eventName": "shipment_status_updated",
-            "eventId": "EV-SHP-4821-07",
-            "timeStamp": "2026-10-16T15:30:00Z"
+            "eventId": "SCAN-80421",
+            "timeStamp": "2026-11-12T15:30:00Z"
           },
           "attributes": {
-            "shipmentId": "SHP-4821",
-            "deliveryAttemptNumber": "2",
+            "trackingNumber": "SHP-48219",
+            "deliveryAttemptCount": 2,
             "shipmentStatus": "Delivery attempted",
             "fulfillmentMethod": "Home delivery",
-            "carrier": "Example Carrier"
+            "carrier": "Regional Parcel"
           }
         }
       ]
@@ -63,13 +63,13 @@ GA4 Data Layer: |
   [
     {
       "event": "shipment_status_updated",
-      "event_id": "EV-SHP-4821-07",
-      "occurred_at": "2026-10-16T15:30:00Z",
-      "shipment_id": "SHP-4821",
-      "delivery_attempt_number": "2",
+      "event_id": "SCAN-80421",
+      "occurred_at": "2026-11-12T15:30:00Z",
+      "tracking_number": "SHP-48219",
+      "delivery_attempt_count": 2,
       "shipment_status": "Delivery attempted",
       "fulfillment_method": "Home delivery",
-      "carrier": "Example Carrier"
+      "carrier": "Regional Parcel"
     }
   ]
 
@@ -78,15 +78,15 @@ Adobe Client Data Layer: |
     {
       "event": "shipment_status_updated",
       "eventInfo": {
-        "eventId": "EV-SHP-4821-07",
-        "timestamp": "2026-10-16T15:30:00Z"
+        "eventId": "SCAN-80421",
+        "timestamp": "2026-11-12T15:30:00Z"
       },
       "data": {
-        "shipmentId": "SHP-4821",
-        "deliveryAttemptNumber": "2",
+        "trackingNumber": "SHP-48219",
+        "deliveryAttemptCount": 2,
         "shipmentStatus": "Delivery attempted",
         "fulfillmentMethod": "Home delivery",
-        "carrier": "Example Carrier"
+        "carrier": "Regional Parcel"
       }
     }
   ]
@@ -94,68 +94,85 @@ Adobe Client Data Layer: |
 XDM Mapping: |
   [
     {
-      "_id": "EV-SHP-4821-07",
-      "timestamp": "2026-10-16T15:30:00Z",
+      "_id": "SCAN-80421",
+      "timestamp": "2026-11-12T15:30:00Z",
       "eventType": "shipment_status_updated",
       "_openkpis": {
-        "shipmentId": "SHP-4821",
-        "deliveryAttemptNumber": "2",
+        "trackingNumber": "SHP-48219",
+        "deliveryAttemptCount": 2,
         "shipmentStatus": "Delivery attempted",
         "fulfillmentMethod": "Home delivery",
-        "carrier": "Example Carrier"
+        "carrier": "Regional Parcel"
       }
     }
   ]
 
 Google Analytics SQL: |
   WITH updates AS (
-    SELECT
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
-      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'shipment_id') AS shipment_id,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'delivery_attempt_number') AS delivery_attempt_number,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'shipment_status') AS shipment_status,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'fulfillment_method') AS fulfillment_method,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'carrier') AS carrier
-    FROM `{{GA4_PROJECT}}.{{GA4_DATASET}}.events_*`
+    SELECT DISTINCT
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS event_id,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'tracking_number') AS tracking_number,
+      (SELECT p.value.int_value FROM UNNEST(event_params) p WHERE p.key = 'delivery_attempt_count') AS attempt_count,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'shipment_status') AS shipment_status,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'fulfillment_method') AS fulfillment_method,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'carrier') AS carrier,
+      (SELECT SAFE_CAST(p.value.string_value AS TIMESTAMP) FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS occurred_at
+    FROM `project.analytics.events_*`
     WHERE event_name = 'shipment_status_updated'
-      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
-        AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
       AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  SELECT DISTINCT event_id, shipment_id, occurred_at, delivery_attempt_number,
-    shipment_status, fulfillment_method, carrier
+  SELECT tracking_number, carrier, shipment_status, fulfillment_method,
+    CASE
+      WHEN fulfillment_method IN ('Store pickup', 'Ship to store') THEN '(not set)'
+      WHEN attempt_count IS NULL OR attempt_count = 0 THEN '(not set)'
+      WHEN attempt_count >= 4 THEN '4+'
+      ELSE CAST(attempt_count AS STRING)
+    END AS delivery_attempt_number
   FROM updates
   WHERE occurred_at >= @report_start AND occurred_at < @report_end
-    AND event_id IS NOT NULL AND shipment_id IS NOT NULL
+    AND tracking_number IS NOT NULL AND event_id IS NOT NULL
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY tracking_number ORDER BY occurred_at DESC, event_id DESC
+  ) = 1
 
 AEP Query Service SQL: |
-  -- Enable drop_system_columns=false and supply matching UTC bounds and report-end epoch milliseconds.
-  SELECT DISTINCT
-    _id AS event_id,
-    _openkpis.shipmentId AS shipment_id,
-    timestamp AS occurred_at,
-    _openkpis.deliveryAttemptNumber AS delivery_attempt_number,
-    _openkpis.shipmentStatus AS shipment_status,
-    _openkpis.fulfillmentMethod AS fulfillment_method,
-    _openkpis.carrier AS carrier
-  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
-  WHERE eventType = 'shipment_status_updated'
-    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
-    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
-    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
-    AND _id IS NOT NULL AND _openkpis.shipmentId IS NOT NULL
+  WITH updates AS (
+    SELECT DISTINCT _id AS event_id, timestamp AS occurred_at,
+      _openkpis.trackingNumber AS tracking_number,
+      _openkpis.deliveryAttemptCount AS attempt_count,
+      _openkpis.shipmentStatus AS shipment_status,
+      _openkpis.fulfillmentMethod AS fulfillment_method,
+      _openkpis.carrier AS carrier
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'shipment_status_updated'
+      AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+      AND timestamp >= $report_start AND timestamp < $report_end
+      AND _openkpis.trackingNumber IS NOT NULL AND _id IS NOT NULL
+  )
+  SELECT tracking_number, carrier, shipment_status, fulfillment_method,
+    CASE
+      WHEN fulfillment_method IN ('Store pickup', 'Ship to store') THEN '(not set)'
+      WHEN attempt_count IS NULL OR attempt_count = 0 THEN '(not set)'
+      WHEN attempt_count >= 4 THEN '4+'
+      ELSE CAST(attempt_count AS STRING)
+    END AS delivery_attempt_number
+  FROM (
+    SELECT tracking_number, carrier, shipment_status, fulfillment_method, attempt_count,
+      ROW_NUMBER() OVER (PARTITION BY tracking_number ORDER BY occurred_at DESC, event_id DESC) AS latest
+    FROM updates
+  ) ranked
+  WHERE latest = 1
 
 Calculation Notes: |
-  1️⃣ Each shipment update carries its attempt number from prior scans, counting runs ending in an attempt or delivery.
-  2️⃣ Count repeated failed attempts for each shipment on the same local day once. Show 1, 2, 3 or 4+.
-  3️⃣ Freeze the number at delivery, redirection to pickup or return to sender, whichever happens first.
-  4️⃣ Use (not set) for store pickup, ship-to-store and shipments without a qualifying attempt.
-  5️⃣ Include updates received by each platform before period end. Collapse identical retries by event ID.
+  1️⃣ Count each shipment’s out-for-delivery runs ending in an attempted or delivered scan across its full history.
+  2️⃣ Count repeated attempted scans for the same tracking number on the same local day once.
+  3️⃣ Freeze the count at the first delivery, redirection to a pickup point or return to sender.
+  4️⃣ Show “(not set)” for store pickup, ship-to-store and shipments without a qualifying attempt.
+  5️⃣ Use the latest update in the period received by each platform before period end. Delivery delays can affect coverage.
 
 Business Use Case: |
-  1️⃣ Logistics teams review carrier performance when the share of shipments needing repeat attempts rises.
-  2️⃣ Customer support teams offer rescheduling after a second unsuccessful delivery attempt.
+  1️⃣ Logistics managers review carrier routes when the share of shipments needing repeat attempts rises.
+  2️⃣ Customer support offers rescheduling after a second unsuccessful attempt.
   3️⃣ Finance teams check redelivery charges against shipments with two or more attempts.
 
 Dependencies:
@@ -168,7 +185,7 @@ Report Attributes: [Carrier, Shipment Status, Fulfillment Method]
 Segment Eligibility: |
   Delivery Attempt Number IN ("2", "3", "4+")
 
-Related Dimensions: [carrier, delivery-exception-type, delivery-confirmation-method]
+Related Dimensions: [carrier, delivery-exception-type, delivery-sla-status]
 
 
 Data Sensitivity: Internal
@@ -187,5 +204,5 @@ Created At: 2026-12-26T05:07:21.639+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-12-27T05:27:00.889+00:00
+Last Modified At: 2026-12-28T13:59:11.974+00:00
 
