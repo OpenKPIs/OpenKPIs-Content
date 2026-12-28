@@ -1,5 +1,5 @@
 # Metric: Promotion Clicks
-# Generated: 2026-12-26T18:09:37.972Z
+# Generated: 2026-12-28T22:09:10.378Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
@@ -9,11 +9,11 @@ Aliases: [Internal Promotion Clicks, Promo Clicks, Internal Campaign Clicks]
 Formula: Total internal promotion clicks
 
 Description: |
-  Number of times shoppers click or tap an internal promotion, such as a banner or featured offer. It shows which promotions attract shopper interest.
+  The number of times shoppers click or tap internal promotions such as banners and featured offers. It shows which promotions attract shopper interest.
 
 Category: Engagement
 
-Tags: [Internal promotions, Merchandising, Product discovery, Banner engagement]
+Tags: [internal promotions, merchandising, banners, product discovery]
 
 Industry: [E-commerce, Retail]
 
@@ -32,10 +32,10 @@ Measure Type: Counter
 Aggregation Window: [Daily, Weekly, Monthly, Selected Reporting Period]
 
 GA4 Event: |
-  select_promotion — records a shopper's click or tap on an internal promotion
+  select_promotion — records a click or tap on an internal promotion
 
 Adobe Event: |
-  web.webinteraction.linkClicks — records a link activation identified as an internal promotion click
+  web.webinteraction.linkClicks — identifies internal promotion clicks through the interaction name
 
 W3 Data Layer: |
   {
@@ -44,14 +44,14 @@ W3 Data Layer: |
         {
           "eventInfo": {
             "eventName": "select_promotion",
-            "eventId": "promo-click-8c71f42a",
             "eventAction": "Internal Promotion Click",
-            "type": "click",
+            "eventId": "promo-click-8f42c71a",
             "timeStamp": "2026-09-20T14:43:19.804Z"
           },
           "attributes": {
             "promotionId": "PROMO_SUMMER30_2026",
             "promotionName": "Summer Sale 30% Off",
+            "creativeName": "summer_sale_hero_banner_v2",
             "creativeSlot": "homepage_hero_1",
             "trafficType": "external"
           }
@@ -72,7 +72,7 @@ GA4 Data Layer: |
   [
     {
       "event": "select_promotion",
-      "event_id": "promo-click-8c71f42a",
+      "event_id": "promo-click-8f42c71a",
       "occurred_at": "2026-09-20T14:43:19.804Z",
       "traffic_type": "external",
       "ecommerce": {
@@ -82,6 +82,7 @@ GA4 Data Layer: |
             "item_name": "Linen Shirt",
             "promotion_id": "PROMO_SUMMER30_2026",
             "promotion_name": "Summer Sale 30% Off",
+            "creative_name": "summer_sale_hero_banner_v2",
             "creative_slot": "homepage_hero_1"
           }
         ]
@@ -94,13 +95,14 @@ Adobe Client Data Layer: |
     {
       "event": "web.webinteraction.linkClicks",
       "eventInfo": {
-        "eventId": "promo-click-8c71f42a",
-        "timestamp": "2026-09-20T14:43:19.804Z",
-        "name": "Internal Promotion Click"
+        "eventId": "promo-click-8f42c71a",
+        "timestamp": "2026-09-20T14:43:19.804Z"
       },
       "data": {
+        "interactionName": "Internal Promotion Click",
         "promotionId": "PROMO_SUMMER30_2026",
         "promotionName": "Summer Sale 30% Off",
+        "creativeName": "summer_sale_hero_banner_v2",
         "creativeSlot": "homepage_hero_1",
         "trafficType": "external"
       },
@@ -116,7 +118,7 @@ Adobe Client Data Layer: |
 XDM Mapping: |
   [
     {
-      "_id": "promo-click-8c71f42a",
+      "_id": "promo-click-8f42c71a",
       "timestamp": "2026-09-20T14:43:19.804Z",
       "eventType": "web.webinteraction.linkClicks",
       "web": {
@@ -124,30 +126,33 @@ XDM Mapping: |
           "name": "Internal Promotion Click"
         }
       },
-      "_openkpis": {
-        "promotionId": "PROMO_SUMMER30_2026",
-        "promotionName": "Summer Sale 30% Off",
-        "creativeSlot": "homepage_hero_1",
-        "trafficType": "external"
-      },
       "productListItems": [
         {
           "SKU": "SKU_10245",
           "name": "Linen Shirt"
         }
-      ]
+      ],
+      "_openkpis": {
+        "promotion": {
+          "promotionId": "PROMO_SUMMER30_2026",
+          "promotionName": "Summer Sale 30% Off",
+          "creativeName": "summer_sale_hero_banner_v2",
+          "creativeSlot": "homepage_hero_1"
+        },
+        "trafficType": "external"
+      }
     }
   ]
 
 Google Analytics SQL: |
   WITH clicks AS (
     SELECT
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS click_id,
-      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS clicked_at,
-      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'traffic_type') AS traffic_type
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS click_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS clicked_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'traffic_type') AS traffic_type
     FROM `project.analytics.events_*`
     WHERE event_name = 'select_promotion'
-      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end, 'UTC'), INTERVAL 1 DAY))
       AND event_timestamp < UNIX_MICROS(@report_end)
   )
   SELECT COUNT(DISTINCT click_id) AS promotion_clicks
@@ -158,36 +163,37 @@ Google Analytics SQL: |
     AND COALESCE(traffic_type, '') NOT IN ('internal', 'bot')
 
 AEP Query Service SQL: |
+  -- Set drop_system_columns=false before execution and bind report_end_ms to the report end in epoch milliseconds.
   SELECT COUNT(DISTINCT _id) AS promotion_clicks
   FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
   WHERE eventType = 'web.webinteraction.linkClicks'
     AND web.webInteraction.name = 'Internal Promotion Click'
-    AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+    AND _acp_system_metadata.ingestTime < $report_end_ms
     AND timestamp >= $report_start
     AND timestamp < $report_end
     AND NULLIF(TRIM(_id), '') IS NOT NULL
     AND COALESCE(_openkpis.trafficType, '') NOT IN ('internal', 'bot')
 
 Calculation Notes: |
-  1️⃣ Count each distinct click ID once, regardless of item count. Assign a new ID to each repeat click.
-  2️⃣ Exclude clicks with missing or blank event IDs.
-  3️⃣ Exclude traffic classified as internal or bot at the time of the click.
+  1️⃣ Count each click once by its stable event ID, even when the promotion features several products.
+  2️⃣ Give each repeat click a new ID. Reuse the original ID on retries and exclude clicks without an ID.
+  3️⃣ Exclude traffic identified as internal or automated by the source.
   4️⃣ Use the original click time from the reporting period start up to, but excluding, its end.
-  5️⃣ Include events received by each analytics platform before the reporting period ended. Coverage may differ.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  1️⃣ Merchandising compares clicks by creative slot to decide where to feature the next offer.
-  2️⃣ Marketing refreshes a promotion when clicks decline despite steady promotion views.
-  3️⃣ Merchandising compares clicks with promotion views before expanding a banner campaign.
+  1️⃣ Merchandisers compare clicks by placement to decide where to feature offers.
+  2️⃣ Marketing teams replace a banner when clicks decline despite steady promotion views.
+  3️⃣ Merchandisers compare clicks with promotion views before choosing which campaign to extend.
 
 Dependencies:
   Events: [promotion-click]
 
 Source Data: [Digital Analytics]
 
-Report Attributes: [Promotion ID, Promotion name, Creative slot, Click date]
+Report Attributes: [Promotion ID, Promotion Name, Creative Name, Creative Slot]
 
-Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Promotion Engagement Trends]
+Recommended Reporting Views: [Internal Promotion Performance, Homepage Merchandising, Creative Performance]
 
 Segment Eligibility: |
   Promotion ID EXISTS
@@ -211,5 +217,5 @@ Created At: 2026-12-19T02:10:35.091+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2026-12-26T18:09:37.69+00:00
+Last Modified At: 2026-12-28T22:09:09.951+00:00
 
