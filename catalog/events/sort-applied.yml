@@ -1,28 +1,37 @@
 # Event: Sort Applied
-# Generated: 2026-10-11T03:16:31.478Z
+# Generated: 2026-12-29T04:05:20.187Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Event Name: Sort Applied
-Event Serialization: always
+Aliases: [Sort Selection, Product Sort Change, Listing Sort Order Change]
+
+Event Serialization: One per completed sort change
 
 Description: |
-  Custom sort_apply event, fired when a shopper changes the sort order of a product listing or search results page. It is the sort counterpart of filter_apply (Filter Applied).
+  Records when a shopper changes the sort order of a product listing or search results. It shows how shoppers prefer to arrange products while browsing.
 
 Category: Engagement
 
-Tags: [event, E-commerce: Product Discovery & Merchandising (Search/Filters/PDP)]
+Tags: [product discovery, sorting, merchandising, site search]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Discovery
+Journey / Navigation Area: [Discovery]
 
+Owning Function: Merchandising
 
-Event Type: custom
+Scope: Event
 
-Aggregation Window: Event, Session, Daily
+Measurement Channels: [Mobile App, Web]
+
+GA4 Collection Classification: Custom
+
+Adobe XDM Classification: Custom XDM
+
+Trigger Condition: WHEN a shopper selects a different sort order and the product listing or search results display that order, THEN emit sort_applied.
 
 GA4 Event: |
   sort_apply
@@ -32,117 +41,110 @@ Adobe Event: |
 
 W3 Data Layer: |
   {
-    "page": {
-      "category": {
-        "pageType": "search_results"
-      }
-    },
-    "event": [
-      {
-        "eventInfo": {
-          "eventName": "sort_apply",
-          "eventAction": "sort"
-        },
-        "attributes": {
-          "sort_option": "price_asc",
-          "item_list_id": "list-1",
-          "item_list_name": "list",
-          "page_type": "search_results",
-          "search_term": "term",
-          "search_results_count": 24
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "sort_applied",
+            "eventId": "sort-7f42c981",
+            "timeStamp": "2026-11-18T14:32:10Z"
+          },
+          "attributes": {
+            "sort_option": "price_asc",
+            "item_list_id": "search_results",
+            "item_list_name": "Search Results",
+            "page_type": "search_results"
+          }
         }
-      }
-    ]
+      ]
+    }
   }
 
 GA4 Data Layer: |
-  {
-    "event": "sort_apply",
-    "sort_option": "price_asc",
-    "item_list_id": "list-1",
-    "item_list_name": "list",
-    "page_type": "search_results",
-    "search_term": "term",
-    "search_results_count": 24
-  }
+  [
+    {
+      "event": "sort_apply",
+      "event_id": "sort-7f42c981",
+      "occurred_at": "2026-11-18T14:32:10Z",
+      "sort_option": "price_asc",
+      "item_list_id": "search_results",
+      "item_list_name": "Search Results",
+      "page_type": "search_results"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {
-    "event": "sort_apply",
-    "eventInfo": {
-      "sort_option": "price_asc",
-      "item_list_id": "list-1",
-      "item_list_name": "list",
-      "page_type": "search_results",
-      "search_term": "term",
-      "search_results_count": 24
+  [
+    {
+      "event": "sort_apply",
+      "eventInfo": {
+        "eventId": "sort-7f42c981",
+        "timestamp": "2026-11-18T14:32:10Z"
+      },
+      "data": {
+        "sort_option": "price_asc",
+        "item_list_id": "search_results",
+        "item_list_name": "Search Results",
+        "page_type": "search_results"
+      }
     }
-  }
+  ]
 
 XDM Mapping: |
-  {
-    "eventType": "web.webinteraction.linkClicks",
-    "web": {
-      "webInteraction": {
-        "name": "sort_apply",
-        "type": "other",
-        "linkClicks": {
-          "value": 1
-        }
+  [
+    {
+      "_id": "sort-7f42c981",
+      "timestamp": "2026-11-18T14:32:10Z",
+      "eventType": "sort_apply",
+      "_openkpis": {
+        "sort_option": "price_asc",
+        "item_list_id": "search_results",
+        "item_list_name": "Search Results",
+        "page_type": "search_results"
       }
-    },
-    "_tenantId": {
-      "sort_option": "price_asc",
-      "item_list_id": "list-1",
-      "item_list_name": "list",
-      "page_type": "search_results",
-      "search_term": "term",
-      "search_results_count": 24
     }
-  }
+  ]
 
-Parameters: |
-  {
-    "sort_option": "string - selected sort order from the fixed taxonomy, e.g. price_asc, newest, best_selling",
-    "item_list_id": "string - identifier of the product list or search results list being sorted",
-    "item_list_name": "string - readable name of the list being sorted, e.g. Women's Running Shoes",
-    "page_type": "string - page template where the sort was applied, e.g. category, search_results",
-    "search_term": "string - optional; query behind the results when sorting a search results page",
-    "search_results_count": "integer - optional; number of results in the list after the sort"
-  }
+Calculation Notes: |
+  1️⃣ Exclude default loads, restored lists, pagination, automatic refreshes and repeated choices of the active sort.
+  2️⃣ Collect only with analytics consent and omit search text and personal identifiers.
+  3️⃣ At commit, the commerce system assigns a stable event ID and freezes the action details and time.
+  4️⃣ Use one logical sender per destination. Retries reuse the original event ID, action details and time.
+  5️⃣ Downstream calculations deduplicate sort changes by event ID.
 
-
+Business Use Case: |
+  1️⃣ Merchandisers review default rankings when shoppers frequently choose lowest price first.
+  2️⃣ Search teams test ranking changes when shoppers frequently select highest rating on search results pages.
 
 Dependencies:
-  Events: [product-list-view]
+  Dimensions: [sort-option, page-type]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Commerce Platform, Digital Analytics]
 
-    Report Attributes: |
-  sort_option; page_type; item_list_name; device_category
+Report Attributes: [Sort Option, Product List ID, Product List Name, Page Type]
 
-    Dashboard Usage: [Product Discovery & Merchandising, Site Search Performance]
+Segment Eligibility: |
+  Sort Option EQUALS "price_asc"
 
-    Segment Eligibility: |
-  true
 
-    Related Dimensions: [sort-option, filter-value, page-type, internal-search-term, search-results-count-band, device-category]
 
-    Derived Dimensions: [sort-option]
 
-    
-    
-    Data Sensitivity: Internal
 
-    Contains PII: No
+Data Sensitivity: Internal
 
-    Status: draft
+Contains PII: No
 
-    Contributed By: devyendarm
+Status: draft
 
-    Created At: 2026-10-11T03:16:21.595+00:00
+Version: 1.0.0
 
-    Last Modified By: devyendarm
+Validation Status: qa_passed
 
-    Last Modified At: 2026-10-11T03:16:31.268+00:00
+Contributed By: devyendarm
+
+Created At: 2026-12-29T04:05:13.848+00:00
+
+Last Modified By: devyendarm
+
+Last Modified At: 2026-12-29T04:05:19.863+00:00
 
