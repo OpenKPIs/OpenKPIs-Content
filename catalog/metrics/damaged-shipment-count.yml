@@ -1,0 +1,173 @@
+# Metric: Damaged Shipment Count
+# Generated: 2026-12-31T06:10:52.851Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Metric Name: Damaged Shipment Count
+Aliases: [Confirmed Damaged Shipments, Shipment Damage Count, Damaged Shipment Volume]
+
+Formula: Total confirmed damaged shipments
+
+Description: |
+  Counts customer shipments with confirmed physical damage discovered in transit, at delivery or during unboxing. It helps fulfillment teams investigate recurring handling and packaging problems.
+
+Category: Operational Efficiency
+
+Tags: [shipment damage, fulfillment quality, carrier performance, packaging]
+
+Industry: [Automotive, Telecommunications, Manufacturing, Technology, E-commerce, Retail]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Fulfillment, Post-Purchase]
+
+Owning Function: Fulfillment & Logistics
+
+Scope: Event
+
+Measurement Channels: [External Platform / Partner, Backend / API]
+
+Measure Type: Counter
+
+Aggregation Window: [Monthly, Weekly, Daily, Selected Reporting Period]
+
+GA4 Event: |
+  shipment_damage_confirmed — records the first verified physical damage to a customer shipment
+
+Adobe Event: |
+  shipment_damage_confirmed — records the first verified physical damage to a customer shipment
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "shipment_damage_confirmed",
+            "eventId": "damage-7f93c821",
+            "timeStamp": "2026-10-16T14:30:00Z"
+          },
+          "attributes": {
+            "carrier": "Example Carrier",
+            "damageDiscoveryStage": "Delivery"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "shipment_damage_confirmed",
+      "event_id": "damage-7f93c821",
+      "occurred_at": "2026-10-16T14:30:00Z",
+      "carrier": "Example Carrier",
+      "damage_discovery_stage": "Delivery"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "shipment_damage_confirmed",
+      "eventInfo": {
+        "eventId": "damage-7f93c821",
+        "timestamp": "2026-10-16T14:30:00Z"
+      },
+      "data": {
+        "carrier": "Example Carrier",
+        "damageDiscoveryStage": "Delivery"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "damage-7f93c821",
+      "timestamp": "2026-10-16T14:30:00Z",
+      "eventType": "shipment_damage_confirmed",
+      "_openkpis": {
+        "carrier": "Example Carrier",
+        "damageDiscoveryStage": "Delivery"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  -- Bind UTC timestamp bounds and the guaranteed maximum source clock lead in whole days, rounded up.
+  -- If clock lead is unbounded, set scan_start to the earliest available export date.
+  WITH confirmations AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS confirmation_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS confirmed_at
+    FROM `{{GA4_PROJECT}}.{{GA4_DATASET}}.events_*`
+    WHERE event_name = 'shipment_damage_confirmed'
+      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(COALESCE(
+        DATE_SUB(DATE(@report_start), INTERVAL @max_clock_lead_days DAY), @scan_start), INTERVAL 1 DAY))
+        AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT COUNT(DISTINCT confirmation_id) AS damaged_shipment_count
+  FROM confirmations
+  WHERE confirmed_at >= @report_start
+    AND confirmed_at < @report_end
+    AND NULLIF(TRIM(confirmation_id), '') IS NOT NULL
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false before running this query.
+  -- Bind UTC report bounds and the same exclusive report end in epoch milliseconds.
+  SELECT COUNT(DISTINCT _id) AS damaged_shipment_count
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'shipment_damage_confirmed'
+    AND _acp_system_metadata.ingestTime < {{report_end_ms}}
+    AND timestamp >= CAST('{{report_start}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{report_end}}' AS TIMESTAMP)
+    AND NULLIF(TRIM(_id), '') IS NOT NULL
+
+Calculation Notes: |
+  1️⃣ The source assigns one stable, unique event ID per shipment at its first verified damage confirmation.
+  2️⃣ Count first confirmations from the reporting period start up to, but excluding, its end.
+  3️⃣ Before confirmation, enforce the configured customer reporting window after delivery or attempted delivery.
+  4️⃣ Exclude unverified claims, cosmetic marks, loss or theft alone, and canceled or test orders at confirmation.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
+
+Business Use Case: |
+  1️⃣ Fulfillment managers inspect packaging when damage counts rise while shipment volume remains stable.
+  2️⃣ Logistics teams review carrier handling records when damage is frequently discovered at delivery.
+  3️⃣ Packaging teams test stronger protection when customers frequently discover damage during unboxing.
+
+Dependencies:
+  Dimensions: [carrier]
+
+Source Data: [External Partner Data, Offline Operational System, Customer Support, Order Management, Digital Analytics]
+
+Report Attributes: [Damage Confirmation Date, Carrier, Damage Discovery Stage]
+
+Recommended Reporting Views: [Fulfillment Quality, Carrier Damage Trends, Packaging Performance Review]
+
+Segment Eligibility: |
+  Damage Discovery Stage EQUALS "Delivery"
+
+Related Metrics: [shipment-volume, average-delivery-time, returned-items]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T13:30:25.694677+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-31T06:10:52.341+00:00
+
