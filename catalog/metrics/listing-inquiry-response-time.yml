@@ -1,0 +1,221 @@
+# Metric: Listing Inquiry Response Time
+# Generated: 2026-12-31T06:09:55.521Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Metric Name: Listing Inquiry Response Time
+Aliases: [Property Inquiry Response Time, Listing Lead Response Time]
+
+Formula: Total listing inquiry response time in minutes ÷ Answered listing inquiries
+
+Description: |
+  Average calendar minutes from acceptance of a property listing inquiry to the first successful human reply from an authorized listing representative. It shows how long prospects who receive a reply wait.
+
+Category: Operational Efficiency
+
+Tags: [property listings, inquiry handling, response time, lead routing]
+
+Industry: [Technology, Other]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Customer Service, Consideration]
+
+Owning Function: Customer Experience
+
+Scope: Event
+
+Measurement Channels: [Call Center / Support, Backend / API, Mobile App, Web]
+
+Measure Type: Average
+
+Aggregation Window: [Monthly, Weekly, Daily, Selected Reporting Period]
+
+GA4 Event: |
+  listing_inquiry_accepted — confirms a valid listing inquiry was saved
+  listing_inquiry_answered — confirms an authorized human reply
+
+Adobe Event: |
+  listing_inquiry_accepted — confirms a valid listing inquiry was saved
+  listing_inquiry_answered — confirms an authorized human reply
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "listing_inquiry_accepted",
+            "eventId": "evt-8b41a2",
+            "timeStamp": "2026-10-16T14:00:00Z",
+            "inquiryId": "market01-7c83f2",
+            "inquiryChannel": "Web"
+          }
+        },
+        {
+          "eventInfo": {
+            "eventName": "listing_inquiry_answered",
+            "eventId": "evt-9d62b3",
+            "timeStamp": "2026-10-16T14:18:30Z",
+            "inquiryId": "market01-7c83f2"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "listing_inquiry_accepted",
+      "event_id": "evt-8b41a2",
+      "occurred_at": "2026-10-16T14:00:00Z",
+      "inquiry_id": "market01-7c83f2",
+      "inquiry_channel": "Web"
+    },
+    {
+      "event": "listing_inquiry_answered",
+      "event_id": "evt-9d62b3",
+      "occurred_at": "2026-10-16T14:18:30Z",
+      "inquiry_id": "market01-7c83f2"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "listing_inquiry_accepted",
+      "eventInfo": {
+        "eventId": "evt-8b41a2",
+        "timestamp": "2026-10-16T14:00:00Z",
+        "inquiryId": "market01-7c83f2",
+        "inquiryChannel": "Web"
+      }
+    },
+    {
+      "event": "listing_inquiry_answered",
+      "eventInfo": {
+        "eventId": "evt-9d62b3",
+        "timestamp": "2026-10-16T14:18:30Z",
+        "inquiryId": "market01-7c83f2"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "evt-8b41a2",
+      "timestamp": "2026-10-16T14:00:00Z",
+      "eventType": "listing_inquiry_accepted",
+      "_openkpis": {
+        "inquiryId": "market01-7c83f2",
+        "inquiryChannel": "Web"
+      }
+    },
+    {
+      "_id": "evt-9d62b3",
+      "timestamp": "2026-10-16T14:18:30Z",
+      "eventType": "listing_inquiry_answered",
+      "_openkpis": {
+        "inquiryId": "market01-7c83f2"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH observations AS (
+    SELECT event_name,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'inquiry_id') AS inquiry_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at
+    FROM `project.analytics.events_*`
+    WHERE event_name IN ('listing_inquiry_accepted', 'listing_inquiry_answered')
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  ), eligible AS (
+    SELECT DISTINCT event_id, event_name, inquiry_id, occurred_at
+    FROM observations
+    WHERE occurred_at >= @report_start AND occurred_at < @report_end
+      AND NULLIF(TRIM(event_id), '') IS NOT NULL
+      AND NULLIF(TRIM(inquiry_id), '') IS NOT NULL
+  ), answered AS (
+    SELECT a.inquiry_id, a.occurred_at AS accepted_at, MIN(r.occurred_at) AS answered_at
+    FROM eligible a JOIN eligible r ON a.inquiry_id = r.inquiry_id
+      AND r.occurred_at > a.occurred_at
+    WHERE a.event_name = 'listing_inquiry_accepted'
+      AND r.event_name = 'listing_inquiry_answered'
+    GROUP BY a.inquiry_id, a.occurred_at
+  )
+  SELECT AVG(TIMESTAMP_DIFF(answered_at, accepted_at, MICROSECOND) / 60000000.0) AS listing_inquiry_response_minutes
+  FROM answered
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false and bind report_end_ms to the UTC report end in epoch milliseconds.
+  WITH observations AS (
+    SELECT _id AS event_id, eventType AS event_name,
+      _openkpis.inquiryId AS inquiry_id, timestamp AS occurred_at
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType IN ('listing_inquiry_accepted', 'listing_inquiry_answered')
+      AND _acp_system_metadata.ingestTime < $report_end_ms
+      AND timestamp >= CAST($report_start AS TIMESTAMP)
+      AND timestamp < CAST($report_end AS TIMESTAMP)
+  ), eligible AS (
+    SELECT DISTINCT event_id, event_name, inquiry_id, occurred_at
+    FROM observations
+    WHERE NULLIF(TRIM(event_id), '') IS NOT NULL
+      AND NULLIF(TRIM(inquiry_id), '') IS NOT NULL
+  ), answered AS (
+    SELECT a.inquiry_id, a.occurred_at AS accepted_at, MIN(r.occurred_at) AS answered_at
+    FROM eligible a JOIN eligible r ON a.inquiry_id = r.inquiry_id
+      AND r.occurred_at > a.occurred_at
+    WHERE a.event_name = 'listing_inquiry_accepted'
+      AND r.event_name = 'listing_inquiry_answered'
+    GROUP BY a.inquiry_id, a.occurred_at
+  )
+  SELECT AVG((CAST(answered_at AS DOUBLE) - CAST(accepted_at AS DOUBLE)) / 60.0) AS listing_inquiry_response_minutes
+  FROM answered
+
+Calculation Notes: |
+  1️⃣ Count each valid inquiry once from its original acceptance, even after transfers or reopening.
+  2️⃣ Use elapsed UTC minutes to the first later authorized human reply, with both actions in the reporting period.
+  3️⃣ Exclude unanswered inquiries and missing IDs. Return null when no answered inquiries qualify.
+  4️⃣ Include only events received by each analytics platform before period end. Delivery delays may affect coverage.
+  5️⃣ Each W3 event is a separate emission with its own contemporaneous digitalData.user and digitalData.product snapshot.
+
+Business Use Case: |
+  1️⃣ Customer experience managers add backup coverage when average response time exceeds their service target.
+  2️⃣ Operations teams adjust inquiry routing when one channel consistently takes longer to respond.
+  3️⃣ Managers check unanswered inquiry counts alongside response time before changing staffing.
+
+
+Source Data: [Offline Operational System, Application or Server Logs, Customer Support, CRM or CDP, Digital Analytics]
+
+Report Attributes: [Inquiry Acceptance Date, Inquiry Acceptance Hour, Inquiry Channel]
+
+Recommended Reporting Views: [Listing Inquiry Responsiveness, Lead Routing Performance, Inquiry Channel Comparison]
+
+Segment Eligibility: |
+  Inquiry Channel EQUALS "Web"
+
+Related Metrics: [property-listing-views]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T12:30:18.028647+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-31T06:09:55.16+00:00
+
