@@ -1,85 +1,140 @@
 # Event: Lesson Interaction
-# Generated: 2026-09-03T14:30:24.188Z
+# Generated: 2026-12-31T04:05:39.778Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Event Name: Lesson Interaction
-Event Serialization: always
+Aliases: [Lesson Activity, Lesson Engagement]
+
+Event Serialization: One per confirmed lesson action
 
 Description: |
-  Tracks user actions within a lesson, such as starting, pausing, or completing, to measure engagement and progression.
+  Records when a learner starts, pauses, resumes, or completes a lesson. It helps course designers identify lessons that may need improvement.
 
 Category: Engagement
 
-Tags: [event]
+Tags: [online learning, lesson activity, learner engagement]
 
-Industry: Education
+Industry: [Education]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Engagement
+Journey / Navigation Area: [Product Experience]
 
+Owning Function: Product Management
 
-Event Type: custom
+Scope: Event
 
-Aggregation Window: Event
+Measurement Channels: [Mobile App, Web]
+
+GA4 Collection Classification: Custom
+
+Adobe XDM Classification: Custom XDM
+
+Trigger Condition: WHEN the learning platform confirms that a learner has started, paused, resumed, or completed a lesson, THEN emit lesson_interaction.
 
 GA4 Event: |
-  select_content
+  lesson_interaction
 
 Adobe Event: |
   lesson_interaction
 
 W3 Data Layer: |
-  {"digitalData":{"user":{"userId":"user_001","userType":"student"},"event":{"lesson":{"lessonId":"12345","lessonTitle":"Introduction to GA4","lessonStatus":"started"},"eventInfo":{"eventName":"Lesson Interaction","eventAction":"engagement","eventCategory":"e-learning"}}}}
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "lesson_interaction",
+            "eventId": "LI-8F31A72C",
+            "eventAction": "started",
+            "timeStamp": "2026-10-16T12:00:00Z"
+          },
+          "attributes": {
+            "lessonId": "LESSON-12345"
+          }
+        }
+      ]
+    }
+  }
 
 GA4 Data Layer: |
-  {"user":{"id":"user_001","type":"student"},"event":"select_content","lesson":{"id":"12345","title":"Introduction to GA4","status":"started"}}
+  [
+    {
+      "event": "lesson_interaction",
+      "event_id": "LI-8F31A72C",
+      "occurred_at": "2026-10-16T12:00:00Z",
+      "lesson_id": "LESSON-12345",
+      "lesson_action": "started"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {"user":{"userId":"user_001","userType":"student"},"event":"lessonInteraction","lesson":{"lessonId":"12345","lessonTitle":"Introduction to GA4","lessonStatus":"started"}}
+  [
+    {
+      "event": "lesson_interaction",
+      "eventInfo": {
+        "eventId": "LI-8F31A72C",
+        "timestamp": "2026-10-16T12:00:00Z"
+      },
+      "data": {
+        "lessonId": "LESSON-12345",
+        "lessonAction": "started"
+      }
+    }
+  ]
 
 XDM Mapping: |
-  {"_experience":{"analytics":{"eventType":"engagement","customEvent":{"lessonId":"12345","lessonTitle":"Introduction to GA4","lessonStatus":"started"}}}}
-
-Parameters: |
-  {"action":"string - type of interaction (e.g., start, pause, complete)","user_id":"string - unique identifier for the user","lesson_id":"string - unique identifier for the lesson","timestamp":"string - ISO 8601 format of the interaction time"}
+  [
+    {
+      "_id": "LI-8F31A72C",
+      "timestamp": "2026-10-16T12:00:00Z",
+      "eventType": "lesson_interaction",
+      "_openkpis": {
+        "lessonId": "LESSON-12345",
+        "lessonAction": "started"
+      }
+    }
+  ]
 
 Calculation Notes: |
-  Ensure session timeouts are handled to avoid duplicate interactions. Exclude test users from analysis.
+  1️⃣ Require a lesson ID and a confirmed action of started, paused, resumed, or completed.
+  2️⃣ Exclude test activity, automatic session timeouts, and clicks that leave the lesson state unchanged.
+  3️⃣ At confirmation, the learning platform assigns a unique event ID and fixes the lesson, action, and time.
+  4️⃣ Use one logical sender per destination. Retries retain the original event ID, lesson, action, and time.
+  5️⃣ Deduplicate by event ID so separate confirmed actions on the same lesson remain distinct.
 
 Business Use Case: |
-  Analytics teams use this data to identify popular lessons and improve content based on user engagement patterns.
+  1️⃣ Course designers review lessons with frequent pauses to decide where to simplify explanations.
+  2️⃣ Product managers investigate lessons with many starts but few completions to prioritize usability improvements.
 
 
-Source Data: Digital Analytics
+Source Data: [Digital Analytics, Application or Server Logs]
 
-    Report Attributes: |
-  ["action","timestamp"]
+Report Attributes: [Lesson ID, Lesson Action, Interaction Time]
 
-    Dashboard Usage: [User Engagement Dashboard, Content Performance Dashboard]
+Segment Eligibility: |
+  Lesson Action EQUALS "completed"
 
-    Segment Eligibility: |
-  true
 
-    Related Dimensions: [user_id, lesson_id]
 
-    Derived Dimensions: [lesson_completion_rate]
 
-    Derived Metrics: [average_time_spent]
 
-    Derived KPIs: [engagement_rate]
+Data Sensitivity: Internal
 
-    Data Sensitivity: internal
+Contains PII: No
 
-    Contains PII: No
+Status: draft
 
-    Status: draft
+Version: 1.0.0
 
-    Contributed By: devyendarm
+Validation Status: needs_human_review
 
-    Created At: 2026-09-03T14:30:22.623387+00:00
+Contributed By: devyendarm
 
-    Last Modified By: devyendarm
+Created At: 2026-09-03T14:30:22.623387+00:00
 
-    
+Last Modified By: devyendarm
+
+Last Modified At: 2026-12-31T04:05:39.401+00:00
+
