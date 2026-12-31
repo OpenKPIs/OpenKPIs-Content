@@ -1,0 +1,202 @@
+# KPI: Average Daily Rate
+# Generated: 2026-12-31T03:09:13.057Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+KPI Name: Average Daily Rate
+Aliases: [ADR, Average Room Rate, Average Daily Room Rate]
+
+Formula: Net room revenue ÷ Paid occupied room nights
+
+Description: |
+  Average Daily Rate measures the net room revenue earned per paid occupied room night. Hotels use it to compare achieved room prices with their pricing targets.
+
+Category: Revenue & Monetization
+
+Tags: [hotel pricing, room revenue, paid occupancy, revenue management]
+
+Industry: [Travel & Hospitality]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Fulfillment]
+
+Owning Function: Finance
+
+Scope: Event
+
+Measurement Channels: [Other Offline, Backend / API]
+
+Measure Type: Average
+
+Aggregation Window: [Yearly, Monthly, Daily, Selected Reporting Period]
+
+GA4 Event: |
+  paid_room_night_recorded — records one paid occupied room night and its net room revenue
+
+Adobe Event: |
+  paid_room_night_recorded — records one paid occupied room night and its net room revenue
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "paid_room_night_recorded",
+            "eventId": "RN-8F42D19A",
+            "timeStamp": "2026-10-16T22:00:00Z",
+            "propertyId": "HTL-104",
+            "stayDate": "2026-10-16",
+            "roomType": "Deluxe",
+            "netRoomRevenue": 185.5,
+            "currency": "USD"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "paid_room_night_recorded",
+      "event_id": "RN-8F42D19A",
+      "occurred_at": "2026-10-16T22:00:00Z",
+      "property_id": "HTL-104",
+      "stay_date": "2026-10-16",
+      "room_type": "Deluxe",
+      "value": 185.5,
+      "currency": "USD"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "paid_room_night_recorded",
+      "eventInfo": {
+        "eventId": "RN-8F42D19A",
+        "timestamp": "2026-10-16T22:00:00Z"
+      },
+      "data": {
+        "propertyId": "HTL-104",
+        "stayDate": "2026-10-16",
+        "roomType": "Deluxe",
+        "netRoomRevenue": 185.5,
+        "currency": "USD"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "RN-8F42D19A",
+      "timestamp": "2026-10-16T22:00:00Z",
+      "eventType": "paid_room_night_recorded",
+      "_openkpis": {
+        "propertyId": "HTL-104",
+        "stayDate": "2026-10-16",
+        "roomType": "Deluxe",
+        "netRoomRevenue": 185.5,
+        "currency": "USD"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  -- Bind one property, its functional currency, local stay dates and the UTC instant of its exclusive local period end.
+  -- Bind currency_scale to the source precision. Immutable retries must retain identical nightly facts.
+  -- Upper-only suffix pruning scans earlier tables and increases cost. A receipt-time lower bound could omit eligible nights.
+  -- An empty population returns no row.
+  WITH nights AS (
+    SELECT DISTINCT
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS night_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_id') AS property_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'currency') AS currency,
+      CAST(ROUND((SELECT COALESCE(value.double_value, CAST(value.int_value AS FLOAT64))
+        FROM UNNEST(event_params) WHERE key = 'value'), @currency_scale) AS NUMERIC) AS net_revenue
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'paid_room_night_recorded'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+      AND SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) < @report_end
+      AND SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'stay_date') AS DATE) >= @stay_start
+      AND SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'stay_date') AS DATE) < @stay_end
+  )
+  SELECT property_id, currency,
+    SAFE_DIVIDE(SUM(net_revenue), COUNT(*)) AS average_daily_rate
+  FROM nights
+  WHERE NULLIF(TRIM(night_id), '') IS NOT NULL
+    AND property_id = @property_id
+    AND currency = @property_currency
+  GROUP BY property_id, currency
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false before execution.
+  -- Bind one property, its functional currency, local stay dates and the same exclusive local end in UTC and epoch milliseconds.
+  -- Bind currency_scale to the source precision. Immutable retries must retain identical nightly facts.
+  -- An empty population returns no row.
+  WITH nights AS (
+    SELECT DISTINCT _id AS night_id,
+      _openkpis.propertyId AS property_id,
+      _openkpis.currency AS currency,
+      CAST(ROUND(_openkpis.netRoomRevenue, {{CURRENCY_SCALE}}) AS DECIMAL(38,9)) AS net_revenue
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType = 'paid_room_night_recorded'
+      AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+      AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+      AND CAST(_openkpis.stayDate AS DATE) >= CAST('{{STAY_START}}' AS DATE)
+      AND CAST(_openkpis.stayDate AS DATE) < CAST('{{STAY_END}}' AS DATE)
+  )
+  SELECT property_id, currency,
+    SUM(net_revenue) / COUNT(*) AS average_daily_rate
+  FROM nights
+  WHERE NULLIF(TRIM(night_id), '') IS NOT NULL
+    AND property_id = '{{PROPERTY_ID}}'
+    AND currency = '{{PROPERTY_CURRENCY}}'
+  GROUP BY property_id, currency
+
+Calculation Notes: |
+  1️⃣ Count each unique paid occupied room night once by local stay date. Exclude missing IDs and complimentary stays.
+  2️⃣ Use adjusted room charges after refunds in property currency. Exclude taxes, fees and ancillary revenue.
+  3️⃣ Before collection, set one scale per currency of up to nine decimal places. Send identical nightly amounts everywhere.
+  4️⃣ Keep absolute nightly and reporting totals below 10^29. Round each nightly amount to its currency scale before summing.
+  5️⃣ Include only events received by each analytics platform before the property's local reporting period ended.
+
+Business Use Case: |
+  1️⃣ Hotel revenue managers compare ADR with budget by property and adjust room prices when results fall short.
+  2️⃣ Pricing teams compare room types by stay date to decide which rates or discounts to change.
+
+Dependencies:
+  Dimensions: [currency]
+
+Source Data: [Offline Operational System, Finance or ERP, Digital Analytics]
+
+Report Attributes: [Property ID, Stay Date, Room Type, Currency]
+
+Recommended Reporting Views: [Hotel Pricing Performance, Room Revenue Trends, Property Budget Comparison]
+
+Segment Eligibility: |
+  Room Type EQUALS "Deluxe"
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-03T14:30:17.882431+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2026-12-31T03:09:12.662+00:00
+
