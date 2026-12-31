@@ -1,258 +1,171 @@
 # KPI: Direct Booking Share
-# Generated: 2026-09-03T12:30:25.969Z
+# Generated: 2026-12-31T07:00:58.191Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Direct Booking Share
-Formula: (Distinct Eligible Reservations Created Through Direct Channels / Distinct Eligible Reservations Created Through Governed Direct and Indirect Channels) × 100
+Aliases: [Direct Booking Mix, Direct Reservation Share, Direct Channel Share]
+
+Formula: Direct accommodation bookings ÷ All accommodation bookings × 100
 
 Description: |
-  Measures the percentage of eligible reservations created during the reporting period through governed brand-owned or brand-controlled direct channels. It is based on distinct reservation counts and original booking-channel attribution, not revenue, room nights, booking conversion, or completed stays.
+  Of all accommodation bookings, this is the percentage made directly with the brand. It shows how much the business relies on travel agents and other booking partners.
 
 Category: Acquisition
 
-Tags: [kpi]
+Tags: [direct bookings, booking channels, hotel distribution, reservations]
 
-Industry: [Other]
+Industry: [Travel & Hospitality]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Monetization
+Journey / Navigation Area: [Purchase, Acquisition]
 
-Scope: Global
+Owning Function: Marketing
 
-Measure Type: percentage
+Scope: Event
 
-Aggregation Window: Time based - Daily
+Measurement Channels: [Other Offline, External Platform / Partner, Call Center / Support, Backend / API, Mobile App, Web]
 
+Measure Type: Percentage
 
+Aggregation Window: [Monthly, Weekly, Daily, Selected Reporting Period]
 
+GA4 Event: |
+  eligible_accommodation_booked — records a new accommodation booking and its original channel group
 
+Adobe Event: |
+  eligible_accommodation_booked — records a new accommodation booking and its original channel group
 
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "eligible_accommodation_booked",
+            "eventId": "booking-creation-8f27c410",
+            "timeStamp": "2026-10-16T18:30:00Z"
+          },
+          "attributes": {
+            "propertyId": "HOTEL-104",
+            "bookingChannelGroup": "Direct"
+          }
+        }
+      ]
+    }
+  }
 
+GA4 Data Layer: |
+  [
+    {
+      "event": "eligible_accommodation_booked",
+      "event_id": "booking-creation-8f27c410",
+      "occurred_at": "2026-10-16T18:30:00Z",
+      "property_id": "HOTEL-104",
+      "booking_channel_group": "Direct"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "eligible_accommodation_booked",
+      "eventInfo": {
+        "eventId": "booking-creation-8f27c410",
+        "timestamp": "2026-10-16T18:30:00Z"
+      },
+      "data": {
+        "propertyId": "HOTEL-104",
+        "bookingChannelGroup": "Direct"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "booking-creation-8f27c410",
+      "timestamp": "2026-10-16T18:30:00Z",
+      "eventType": "eligible_accommodation_booked",
+      "_openkpis": {
+        "propertyId": "HOTEL-104",
+        "bookingChannelGroup": "Direct"
+      }
+    }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  WITH normalized_reservations AS (
+  -- Bind UTC bounds to the selected property's local calendar boundaries.
+  WITH bookings AS (
     SELECT
-      CASE
-        WHEN NULLIF(TRIM(CAST(enterprise_reservation_id AS STRING)), '') IS NOT NULL
-          THEN CONCAT('E:', TRIM(CAST(enterprise_reservation_id AS STRING)))
-        WHEN NULLIF(TRIM(CAST(source_system AS STRING)), '') IS NOT NULL
-          AND NULLIF(TRIM(CAST(source_reservation_id AS STRING)), '') IS NOT NULL
-          THEN CONCAT(
-            'S:',
-            UPPER(TRIM(CAST(source_system AS STRING))),
-            ':',
-            TRIM(CAST(source_reservation_id AS STRING))
-          )
-      END AS reservation_key,
-      CAST(booking_date AS DATE) AS booking_date,
-      NULLIF(UPPER(TRIM(CAST(booking_channel_code AS STRING))), '') AS booking_channel_code,
-      NULLIF(UPPER(TRIM(CAST(reservation_status AS STRING))), '') AS reservation_status,
-      COALESCE(is_test_booking, FALSE) AS is_test_booking,
-      updated_at
-    FROM `your-project.enterprise_dw.fact_reservation`
-  ),
-  ranked_reservations AS (
-    SELECT
-      normalized_reservations.*,
-      ROW_NUMBER() OVER (
-        PARTITION BY reservation_key
-        ORDER BY
-          updated_at DESC NULLS LAST,
-          booking_date DESC NULLS LAST,
-          reservation_status DESC NULLS LAST,
-          booking_channel_code DESC NULLS LAST
-      ) AS record_rank
-    FROM normalized_reservations
-    WHERE reservation_key IS NOT NULL
-  ),
-  channel_map AS (
-    SELECT
-      UPPER(TRIM(CAST(booking_channel_code AS STRING))) AS booking_channel_code,
-      LOGICAL_OR(
-        COALESCE(
-          UPPER(TRIM(channel_group)) = 'DIRECT'
-          OR UPPER(TRIM(channel_type)) IN (
-            'BRAND_WEBSITE',
-            'MOBILE_APP',
-            'CALL_CENTER',
-            'PROPERTY_DIRECT',
-            'WALK_IN'
-          ),
-          FALSE
-        )
-      ) AS is_direct_channel
-    FROM `your-project.enterprise_dw.dim_booking_channel`
-    WHERE COALESCE(is_current, FALSE) = TRUE
-      AND NULLIF(TRIM(CAST(booking_channel_code AS STRING)), '') IS NOT NULL
-    GROUP BY booking_channel_code
-  ),
-  eligible_bookings AS (
-    SELECT
-      r.reservation_key,
-      r.booking_date,
-      COALESCE(c.is_direct_channel, FALSE) AS is_direct_booking
-    FROM ranked_reservations AS r
-    LEFT JOIN channel_map AS c
-      ON r.booking_channel_code = c.booking_channel_code
-    WHERE r.record_rank = 1
-      AND r.booking_date IS NOT NULL
-      AND r.is_test_booking = FALSE
-      AND r.reservation_status IN (
-        'BOOKED',
-        'CONFIRMED',
-        'MODIFIED',
-        'IN_HOUSE',
-        'CHECKED_IN',
-        'CHECKED_OUT',
-        'COMPLETED'
-      )
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS booking_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS created_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_id') AS property_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'booking_channel_group') AS channel_group
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'eligible_accommodation_booked'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  SELECT
-    DATE_TRUNC(booking_date, MONTH) AS booking_month,
-    COUNTIF(is_direct_booking) AS direct_booking_count,
-    COUNT(*) AS total_booking_count,
-    SAFE_DIVIDE(COUNTIF(is_direct_booking), COUNT(*)) AS direct_booking_share,
-    ROUND(
-      100 * SAFE_DIVIDE(COUNTIF(is_direct_booking), COUNT(*)),
-      2
-    ) AS direct_booking_share_pct
-  FROM eligible_bookings
-  GROUP BY booking_month
-  ORDER BY booking_month;
+  SELECT 100 * SAFE_DIVIDE(
+    COUNT(DISTINCT IF(channel_group = 'Direct', booking_id, NULL)),
+    COUNT(DISTINCT booking_id)
+  ) AS direct_booking_share_pct
+  FROM bookings
+  WHERE created_at >= @report_start AND created_at < @report_end
+    AND property_id = @property_id
+    AND NULLIF(TRIM(booking_id), '') IS NOT NULL
+    AND channel_group IN ('Direct', 'Indirect')
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  WITH normalized_reservations AS (
-    SELECT
-      CASE
-        WHEN NULLIF(TRIM(CAST(enterprise_reservation_id AS VARCHAR)), '') IS NOT NULL
-          THEN CONCAT('E:', TRIM(CAST(enterprise_reservation_id AS VARCHAR)))
-        WHEN NULLIF(TRIM(CAST(source_system AS VARCHAR)), '') IS NOT NULL
-          AND NULLIF(TRIM(CAST(source_reservation_id AS VARCHAR)), '') IS NOT NULL
-          THEN CONCAT(
-            'S:',
-            UPPER(TRIM(CAST(source_system AS VARCHAR))),
-            ':',
-            TRIM(CAST(source_reservation_id AS VARCHAR))
-          )
-      END AS reservation_key,
-      CAST(booking_date AS DATE) AS booking_date,
-      NULLIF(UPPER(TRIM(CAST(booking_channel_code AS VARCHAR))), '') AS booking_channel_code,
-      NULLIF(UPPER(TRIM(CAST(reservation_status AS VARCHAR))), '') AS reservation_status,
-      COALESCE(is_test_booking, FALSE) AS is_test_booking,
-      updated_at
-    FROM enterprise_reservation_dataset
-  ),
-  ranked_reservations AS (
-    SELECT
-      normalized_reservations.*,
-      ROW_NUMBER() OVER (
-        PARTITION BY reservation_key
-        ORDER BY
-          updated_at DESC NULLS LAST,
-          booking_date DESC NULLS LAST,
-          reservation_status DESC NULLS LAST,
-          booking_channel_code DESC NULLS LAST
-      ) AS record_rank
-    FROM normalized_reservations
-    WHERE reservation_key IS NOT NULL
-  ),
-  channel_map AS (
-    SELECT
-      UPPER(TRIM(CAST(booking_channel_code AS VARCHAR))) AS booking_channel_code,
-      MAX(
-        CASE
-          WHEN UPPER(TRIM(channel_group)) = 'DIRECT'
-            OR UPPER(TRIM(channel_type)) IN (
-              'BRAND_WEBSITE',
-              'MOBILE_APP',
-              'CALL_CENTER',
-              'PROPERTY_DIRECT',
-              'WALK_IN'
-            )
-          THEN 1
-          ELSE 0
-        END
-      ) AS is_direct_channel
-    FROM booking_channel_reference_dataset
-    WHERE COALESCE(is_current, FALSE) = TRUE
-      AND NULLIF(TRIM(CAST(booking_channel_code AS VARCHAR)), '') IS NOT NULL
-    GROUP BY UPPER(TRIM(CAST(booking_channel_code AS VARCHAR)))
-  ),
-  eligible_bookings AS (
-    SELECT
-      r.reservation_key,
-      r.booking_date,
-      COALESCE(c.is_direct_channel, 0) AS is_direct_booking
-    FROM ranked_reservations AS r
-    LEFT JOIN channel_map AS c
-      ON r.booking_channel_code = c.booking_channel_code
-    WHERE r.record_rank = 1
-      AND r.booking_date IS NOT NULL
-      AND r.is_test_booking = FALSE
-      AND r.reservation_status IN (
-        'BOOKED',
-        'CONFIRMED',
-        'MODIFIED',
-        'IN_HOUSE',
-        'CHECKED_IN',
-        'CHECKED_OUT',
-        'COMPLETED'
-      )
-  ),
-  monthly_bookings AS (
-    SELECT
-      CAST(DATE_TRUNC('month', booking_date) AS DATE) AS booking_month,
-      SUM(CASE WHEN is_direct_booking = 1 THEN 1 ELSE 0 END) AS direct_booking_count,
-      COUNT(*) AS total_booking_count
-    FROM eligible_bookings
-    GROUP BY CAST(DATE_TRUNC('month', booking_date) AS DATE)
-  )
-  SELECT
-    booking_month,
-    direct_booking_count,
-    total_booking_count,
-    CAST(direct_booking_count AS DECIMAL(38,6))
-      / NULLIF(total_booking_count, 0) AS direct_booking_share,
-    ROUND(
-      100.0 * CAST(direct_booking_count AS DECIMAL(38,6))
-        / NULLIF(total_booking_count, 0),
-      2
-    ) AS direct_booking_share_pct
-  FROM monthly_bookings
-  ORDER BY booking_month;
+  -- Configure drop_system_columns=false before execution.
+  -- Bind UTC bounds to the property's local calendar and supply the same end in epoch milliseconds.
+  SELECT 100.0 * COUNT(DISTINCT CASE
+      WHEN _openkpis.bookingChannelGroup = 'Direct' THEN _id END)
+    / NULLIF(COUNT(DISTINCT _id), 0) AS direct_booking_share_pct
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'eligible_accommodation_booked'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END}}' AS TIMESTAMP)
+    AND _openkpis.propertyId = '{{PROPERTY_ID}}'
+    AND NULLIF(TRIM(_id), '') IS NOT NULL
+    AND _openkpis.bookingChannelGroup IN ('Direct', 'Indirect')
 
 Calculation Notes: |
-  Count each eligible reservation identifier once using its original creation timestamp and original booking channel. Use the booked property's local calendar date for period assignment. Include sellable guest-accommodation reservations from active properties whose original channel maps to exactly one governed direct or indirect group. Exclude tests, training records, duplicates, complimentary or house-use stays, owner stays, inventory blocks, waitlist inquiries, quotes, abandoned attempts, non-accommodation reservations, and unresolved or unmapped channels. Retain an otherwise eligible reservation in its original booking-date cohort if it is later cancelled or becomes a no-show; publish cancellation-adjusted results separately using a defined status-as-of date. Modifications do not create another booking or change channel attribution, while a genuinely new reservation identifier counts separately unless identified as a technical reissue or duplicate replacement. Return null rather than zero when no eligible reservations exist in a reporting slice.
+  1️⃣ Count each booking once using its globally unique creation event ID and original channel group.
+  2️⃣ Include paid guest accommodation at active properties with a Direct or Indirect booking channel.
+  3️⃣ Use the property's local booking creation date, including the period start and excluding the end.
+  4️⃣ Include only events received by each analytics platform before the reporting period ended.
+  5️⃣ Return null when there are no qualifying accommodation bookings.
 
 Business Use Case: |
-  Commercial Distribution reviews the KPI by property, brand, market, and channel each month to identify excessive reliance on intermediaries. When performance falls below target, the team can shift campaign investment to owned channels, revise direct-booking offers, improve call-center or booking-engine performance, and address property-level channel-mapping or distribution issues.
+  1️⃣ Marketing shifts spending toward brand-owned channels when direct booking share falls below target.
+  2️⃣ Property managers review direct booking offers when reliance on travel agents increases.
+  3️⃣ Distribution teams investigate changes in booking channels before revising partner agreements.
 
 
-Source Data: Central Reservation System, Property Management System, Internet Booking Engine, Mobile Booking Platform, Call Center Reservation Platform, Channel Manager, and Enterprise Data Warehouse
+Source Data: [External Partner Data, Offline Operational System, Order Management, Commerce Platform, Digital Analytics]
 
-Report Attributes: |
-  ["Booking Creation Date","Property","Brand","Region","Market","Original Booking Channel","Channel Group","Source System"]
+Report Attributes: [Booking Creation Date, Property ID, Original Booking Channel Group]
 
-Dashboard Usage: [Executive Commercial Performance Dashboard, Distribution Channel Mix Dashboard, Property Channel Performance Dashboard]
+Recommended Reporting Views: [Booking Channel Mix, Property Distribution Performance, Direct Booking Trends]
 
 Segment Eligibility: |
-  true
+  Original Booking Channel Group EQUALS "Direct"
 
-Related KPIs: [Direct Booking Revenue Share, OTA Booking Share, Direct Booking Conversion Rate, Distribution Cost per Booking, Net Direct Booking Share]
+Related KPIs: [booking-cancellation-rate, repeat-booking-rate, search-to-booking-conversion-rate]
 
-Data Sensitivity: internal
+Data Sensitivity: Internal
 
 Contains PII: No
 
 Status: draft
+
+Version: 1.0
+
+Validation Status: needs_human_review
 
 Contributed By: devyendarm
 
@@ -260,4 +173,5 @@ Created At: 2026-09-03T12:30:25.686475+00:00
 
 Last Modified By: devyendarm
 
+Last Modified At: 2026-12-31T07:00:57.674+00:00
 
