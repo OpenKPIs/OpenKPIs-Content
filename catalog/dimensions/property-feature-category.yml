@@ -1,0 +1,183 @@
+# Dimension: Property Feature Category
+# Generated: 2027-01-01T17:04:09.427Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Dimension Name: Property Feature Category
+Aliases: [Property Amenity Category, Listing Feature Category, Amenity Group]
+
+
+Description: |
+  Groups each feature assigned to a property listing by its function, such as Parking, Accessibility or Utilities. It helps teams compare which kinds of features listings offer.
+
+Category: Engagement
+
+Tags: [property listings, amenities, property features, property discovery]
+
+Industry: [Technology, Travel & Hospitality]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Discovery]
+
+Owning Function: Product Management
+
+Scope: Product
+
+Measurement Channels: [Backend / API]
+
+Data Type: string
+
+
+GA4 Event: |
+  property_feature_snapshot — records the category of an active feature on a property listing
+
+Adobe Event: |
+  property_feature_snapshot — records the category of an active feature on a property listing
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "property_feature_snapshot",
+            "eventId": "PFS-4821-007-20261118",
+            "timeStamp": "2026-11-18T12:00:00Z"
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "productID": "L-4821"
+          },
+          "attributes": {
+            "propertyFeatureCode": "F-007",
+            "propertyFeatureCategory": "Parking"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "property_feature_snapshot",
+      "event_id": "PFS-4821-007-20261118",
+      "occurred_at": "2026-11-18T12:00:00Z",
+      "listing_id": "L-4821",
+      "property_feature_code": "F-007",
+      "property_feature_category": "Parking"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "property_feature_snapshot",
+      "eventInfo": {
+        "eventId": "PFS-4821-007-20261118",
+        "timestamp": "2026-11-18T12:00:00Z"
+      },
+      "data": {
+        "listingId": "L-4821",
+        "propertyFeatureCode": "F-007",
+        "propertyFeatureCategory": "Parking"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "PFS-4821-007-20261118",
+      "timestamp": "2026-11-18T12:00:00Z",
+      "eventType": "property_feature_snapshot",
+      "_openkpis": {
+        "listingId": "L-4821",
+        "propertyFeatureCode": "F-007",
+        "propertyFeatureCategory": "Parking"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH snapshots AS (
+    SELECT
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS snapshot_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'listing_id') AS listing_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_feature_code') AS property_feature_code,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_feature_category') AS property_feature_category
+    FROM `{{GA4_PROJECT}}.{{GA4_DATASET}}.events_*`
+    WHERE event_name = 'property_feature_snapshot'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, snapshot_at, listing_id, property_feature_code, property_feature_category
+  FROM snapshots
+  WHERE snapshot_at >= @report_start
+    AND snapshot_at < @report_end
+    AND event_id IS NOT NULL
+    AND listing_id IS NOT NULL
+    AND property_feature_code IS NOT NULL
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false before running this query.
+  SELECT DISTINCT
+    _id AS event_id,
+    timestamp AS snapshot_at,
+    _openkpis.listingId AS listing_id,
+    _openkpis.propertyFeatureCode AS property_feature_code,
+    _openkpis.propertyFeatureCategory AS property_feature_category
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'property_feature_snapshot'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND _id IS NOT NULL
+    AND _openkpis.listingId IS NOT NULL
+    AND _openkpis.propertyFeatureCode IS NOT NULL
+
+Calculation Notes: |
+  1️⃣ Use one immutable snapshot ID per active listing and feature code at each snapshot time. Reuse it on retries.
+  2️⃣ The source assigns one category effective at snapshot time, using inclusive starts and exclusive ends.
+  3️⃣ The source assigns “Unknown” only when no category applies to the feature.
+  4️⃣ Include snapshots taken from the reporting period start up to, but excluding, its end.
+  5️⃣ Include events received by each analytics platform before the reporting period ended. Coverage may differ.
+
+Business Use Case: |
+  1️⃣ Product managers compare amenity coverage with search demand to prioritize new listing fields.
+  2️⃣ Listing teams investigate frequent Unknown categories and correct gaps in the feature classification.
+
+
+Source Data: [Offline Operational System, Product Information, Digital Analytics]
+
+Report Attributes: [Listing ID, Property Feature Code, Property Feature Category, Snapshot Date]
+
+Segment Eligibility: |
+  Property Feature Category EQUALS "Parking"
+
+Related Dimensions: [property-type, listing-verification-status]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T15:30:18.956425+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-01T17:04:09.038+00:00
+
