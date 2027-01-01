@@ -1,0 +1,213 @@
+# Dimension: Billing Frequency
+# Generated: 2027-01-01T21:04:02.813Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Dimension Name: Billing Frequency
+Aliases: [Billing Cadence, Billing Interval, Charge Frequency]
+
+
+Description: |
+  Billing Frequency shows how often a customer agrees to be charged at purchase. It helps teams compare one-time payments with recurring schedules such as monthly or annual billing.
+
+Category: Revenue & Monetization
+
+Tags: [billing, subscriptions, recurring payments, installments]
+
+Industry: [Automotive, Telecommunications, Travel & Hospitality, Manufacturing, Technology, Media, Finance, Education, Healthcare, SaaS, E-commerce, Retail]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Purchase, Payment, Checkout]
+
+Owning Function: Finance
+
+Scope: Event
+
+Measurement Channels: [Backend / API, Mobile App, Web]
+
+Data Type: string
+
+
+GA4 Event: |
+  purchase — records the agreed billing frequency at purchase confirmation
+
+Adobe Event: |
+  commerce.purchases — records the agreed billing frequency at purchase confirmation
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "purchase",
+            "eventID": "evt-8f42c719",
+            "timeStamp": "2026-10-16T12:00:00Z"
+          }
+        }
+      ],
+      "transaction": {
+        "transactionID": "ORD-10482",
+        "attributes": {
+          "billingFrequency": "monthly"
+        },
+        "item": [
+          {
+            "productInfo": {
+              "sku": "PLAN-PLUS"
+            }
+          }
+        ]
+      }
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "purchase",
+      "event_id": "evt-8f42c719",
+      "occurred_at": "2026-10-16T12:00:00Z",
+      "billing_frequency": "monthly",
+      "ecommerce": {
+        "transaction_id": "ORD-10482",
+        "items": [
+          {
+            "item_id": "PLAN-PLUS"
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "commerce.purchases",
+      "eventInfo": {
+        "eventId": "evt-8f42c719",
+        "timestamp": "2026-10-16T12:00:00Z"
+      },
+      "data": {
+        "billingFrequency": "monthly"
+      },
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "ORD-10482"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "PLAN-PLUS"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "evt-8f42c719",
+      "timestamp": "2026-10-16T12:00:00Z",
+      "eventType": "commerce.purchases",
+      "commerce": {
+        "purchases": {
+          "value": 1
+        },
+        "order": {
+          "purchaseID": "ORD-10482"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "PLAN-PLUS"
+        }
+      ],
+      "_openkpis": {
+        "billingFrequency": "monthly"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH purchases AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS event_id,
+      ecommerce.transaction_id AS transaction_id,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'billing_frequency') AS billing_frequency,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS confirmed_at
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE event_name = 'purchase'
+      AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@report_start), INTERVAL 1 DAY))
+        AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, transaction_id, billing_frequency
+  FROM purchases
+  WHERE confirmed_at >= @report_start
+    AND confirmed_at < @report_end
+    AND event_id IS NOT NULL
+    AND event_id <> '';
+
+AEP Query Service SQL: |
+  -- Configure the Query Service session with drop_system_columns=false before execution.
+  SELECT DISTINCT
+    _id AS event_id,
+    commerce.order.purchaseID AS transaction_id,
+    _openkpis.billingFrequency AS billing_frequency
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'commerce.purchases'
+    AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+    AND timestamp >= CAST($report_start AS TIMESTAMP)
+    AND timestamp < CAST($report_end AS TIMESTAMP)
+    AND _id IS NOT NULL
+    AND _id <> '';
+
+Calculation Notes: |
+  1️⃣ Use one unique event ID per purchase confirmation and preserve the original purchase details on retries.
+  2️⃣ Use the agreed charge schedule. An annual contract billed monthly has monthly billing frequency.
+  3️⃣ Leave missing or mixed schedules unset. Never infer billing frequency from payment attempts.
+  4️⃣ Include purchases confirmed from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
+
+Business Use Case: |
+  1️⃣ Finance compares monthly and annual purchases to forecast when customers will be billed.
+  2️⃣ Product teams test clearer plan descriptions when annual billing attracts few purchases.
+  3️⃣ Payments teams investigate missing billing schedules before changing recurring payment options.
+
+Dependencies:
+  Events: [purchase]
+  Dimensions: [transaction-id]
+
+Source Data: [Payment Processor, Commerce Platform, Digital Analytics]
+
+Report Attributes: [Transaction ID, Purchase date, Product SKU]
+
+Segment Eligibility: |
+  Billing Frequency EQUALS "monthly"
+
+Related Dimensions: [payment-method, currency, subscription-status]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T16:30:22.389613+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-01T21:04:02.36+00:00
+
