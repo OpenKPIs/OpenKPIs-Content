@@ -1,0 +1,250 @@
+# KPI: Weekly Active Learner Rate
+# Generated: 2027-01-01T19:04:58.624Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+KPI Name: Weekly Active Learner Rate
+Aliases: [WAL Rate, Weekly Learner Activity Rate, Weekly Active Student Rate]
+
+Formula: Active learners with access ÷ Learners with access × 100
+
+Description: |
+  Among learners with access on at least one day of the week, this is the percentage who take part in a verified learning activity that week. It shows how widely learners use their access.
+
+Category: Engagement
+
+Tags: [learner engagement, weekly activity, learning access, education]
+
+Industry: [Education]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Product Experience]
+
+Owning Function: Product Management
+
+Scope: User
+
+Measurement Channels: [Backend / API, Mobile App, Web]
+
+Measure Type: Percentage
+
+Aggregation Window: [Weekly]
+
+GA4 Event: |
+  learner_access_confirmed — confirms access for every learner with access that week, including inactive learners
+  learning_activity_verified — confirms lesson participation, an assessment attempt, an assignment submission or class attendance
+
+Adobe Event: |
+  learner_access_confirmed — confirms access for every learner with access that week, including inactive learners
+  learning_activity_verified — confirms lesson participation, an assessment attempt, an assignment submission or class attendance
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "learner_access_confirmed",
+            "eventId": "evt-access-7a92-2026w02",
+            "timeStamp": "2026-01-05T00:00:00Z"
+          }
+        },
+        {
+          "eventInfo": {
+            "eventName": "learning_activity_verified",
+            "eventId": "evt-activity-8f2c61a4",
+            "timeStamp": "2026-01-06T10:15:30Z"
+          }
+        }
+      ],
+      "user": [
+        {
+          "profile": [
+            {
+              "profileInfo": {
+                "profileID": "lrn-7a92d4f1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "learner_access_confirmed",
+      "event_id": "evt-access-7a92-2026w02",
+      "occurred_at": "2026-01-05T00:00:00Z",
+      "learner_id": "lrn-7a92d4f1"
+    },
+    {
+      "event": "learning_activity_verified",
+      "event_id": "evt-activity-8f2c61a4",
+      "occurred_at": "2026-01-06T10:15:30Z",
+      "learner_id": "lrn-7a92d4f1"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "learner_access_confirmed",
+      "eventInfo": {
+        "eventId": "evt-access-7a92-2026w02",
+        "timestamp": "2026-01-05T00:00:00Z"
+      },
+      "identityMap": {
+        "learnerId": [
+          {
+            "id": "lrn-7a92d4f1",
+            "primary": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "learning_activity_verified",
+      "eventInfo": {
+        "eventId": "evt-activity-8f2c61a4",
+        "timestamp": "2026-01-06T10:15:30Z"
+      },
+      "identityMap": {
+        "learnerId": [
+          {
+            "id": "lrn-7a92d4f1",
+            "primary": true
+          }
+        ]
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "evt-access-7a92-2026w02",
+      "timestamp": "2026-01-05T00:00:00Z",
+      "eventType": "learner_access_confirmed",
+      "identityMap": {
+        "learnerId": [
+          {
+            "id": "lrn-7a92d4f1",
+            "primary": true
+          }
+        ]
+      }
+    },
+    {
+      "_id": "evt-activity-8f2c61a4",
+      "timestamp": "2026-01-06T10:15:30Z",
+      "eventType": "learning_activity_verified",
+      "identityMap": {
+        "learnerId": [
+          {
+            "id": "lrn-7a92d4f1",
+            "primary": true
+          }
+        ]
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  -- Bind one Monday-to-Monday calendar week in the reporting time zone as UTC timestamps.
+  -- Each event ID identifies one immutable occurrence across retries.
+  WITH received AS (
+    SELECT event_name,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'learner_id') AS learner_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@week_start), INTERVAL 1 DAY))
+      AND FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@week_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@week_end)
+      AND event_name IN ('learner_access_confirmed', 'learning_activity_verified')
+  ), occurrences AS (
+    SELECT DISTINCT event_id, learner_id, event_name
+    FROM received
+    WHERE occurred_at >= @week_start AND occurred_at < @week_end
+      AND NULLIF(TRIM(event_id), '') IS NOT NULL
+      AND NULLIF(TRIM(learner_id), '') IS NOT NULL
+  ), eligible AS (
+    SELECT learner_id, MAX(IF(event_name = 'learning_activity_verified', 1, 0)) AS active
+    FROM occurrences
+    GROUP BY learner_id
+    HAVING COUNTIF(event_name = 'learner_access_confirmed') > 0
+  )
+  SELECT @week_start AS reporting_week,
+    100 * SAFE_DIVIDE(SUM(active), COUNT(1)) AS weekly_active_learner_rate
+  FROM eligible
+  HAVING COUNT(1) > 0
+
+AEP Query Service SQL: |
+  -- Set drop_system_columns=false and bind local Monday boundaries as UTC timestamps.
+  -- REPORT_END_EPOCH_MS is WEEK_END in epoch milliseconds. Put the primary learnerId first.
+  -- Each event ID identifies one immutable occurrence across retries.
+  WITH occurrences AS (
+    SELECT DISTINCT _id AS event_id, identityMap['learnerId'][0].id AS learner_id, eventType
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+      AND timestamp >= CAST('{{WEEK_START}}' AS TIMESTAMP)
+      AND timestamp < CAST('{{WEEK_END}}' AS TIMESTAMP)
+      AND eventType IN ('learner_access_confirmed', 'learning_activity_verified')
+      AND NULLIF(TRIM(_id), '') IS NOT NULL
+      AND identityMap['learnerId'][0].primary = TRUE
+      AND NULLIF(TRIM(identityMap['learnerId'][0].id), '') IS NOT NULL
+  ), eligible AS (
+    SELECT learner_id, MAX(CASE WHEN eventType = 'learning_activity_verified' THEN 1 ELSE 0 END) AS active
+    FROM occurrences
+    GROUP BY learner_id
+    HAVING MAX(CASE WHEN eventType = 'learner_access_confirmed' THEN 1 ELSE 0 END) = 1
+  )
+  SELECT CAST('{{WEEK_START}}' AS TIMESTAMP) AS reporting_week,
+    100.0 * SUM(active) / NULLIF(COUNT(1), 0) AS weekly_active_learner_rate
+  FROM eligible
+  HAVING COUNT(1) > 0
+
+Calculation Notes: |
+  1️⃣ Count each learner with at least one day of access once per week, including those with no activity.
+  2️⃣ Active learners have at least one verified learning activity in the same Monday-to-Sunday local week.
+  3️⃣ Include only events received by each analytics platform before the reporting period ended.
+  4️⃣ Bind each separate W3 emission to its current digitalData.user and digitalData.product snapshot where applicable.
+  5️⃣ Return no row when no learners have access that week.
+
+Business Use Case: |
+  1️⃣ Product managers investigate access barriers and onboarding issues when weekly participation falls.
+  2️⃣ Learning teams compare weekly participation before and after changing lesson reminders or course design.
+
+
+Source Data: [Offline Operational System, Application or Server Logs, CRM or CDP, Digital Analytics]
+
+Report Attributes: [Reporting week]
+
+Recommended Reporting Views: [Weekly Learner Engagement, Learning Platform Participation]
+
+Segment Eligibility: |
+  Learner ID EXISTS
+
+Related KPIs: [active-learner-retention-rate, course-completion-rate]
+
+Data Sensitivity: Restricted
+
+Contains PII: Yes
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-05T13:30:23.189196+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-01T19:04:58.356+00:00
+
