@@ -1,0 +1,188 @@
+# Metric: Offer Submission Count
+# Generated: 2027-01-01T22:04:26.406Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Metric Name: Offer Submission Count
+Aliases: [Offers Submitted, Submitted Offer Count, Total Offer Submissions]
+
+Formula: Total confirmed offer submissions
+
+Description: |
+  Counts purchase or rental offers that the platform successfully saves and acknowledges for a property listing. It shows how often prospective buyers and renters complete an offer submission.
+
+Category: Conversion
+
+Tags: [property listings, offer submissions, real estate, buyer and renter activity]
+
+Industry: [Technology, Other]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Consideration]
+
+Owning Function: Product Management
+
+Scope: Event
+
+Measurement Channels: [External Platform / Partner, Backend / API, Mobile App, Web]
+
+Measure Type: Counter
+
+Aggregation Window: [Yearly, Monthly, Weekly, Daily, Hourly, Selected Reporting Period]
+
+GA4 Event: |
+  offer_submitted — records a saved and acknowledged purchase or rental offer
+
+Adobe Event: |
+  offer_submitted — records a saved and acknowledged purchase or rental offer
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "offer_submitted",
+            "eventId": "OS-847291",
+            "timeStamp": "2026-10-16T12:30:00Z"
+          },
+          "attributes": {
+            "listingId": "L-58291",
+            "offerType": "rental",
+            "submissionChannel": "web",
+            "isTest": 0,
+            "isBot": 0
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "offer_submitted",
+      "event_id": "OS-847291",
+      "occurred_at": "2026-10-16T12:30:00Z",
+      "listing_id": "L-58291",
+      "offer_type": "rental",
+      "submission_channel": "web",
+      "is_test": 0,
+      "is_bot": 0
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "offer_submitted",
+      "eventInfo": {
+        "eventId": "OS-847291",
+        "timestamp": "2026-10-16T12:30:00Z"
+      },
+      "data": {
+        "listingId": "L-58291",
+        "offerType": "rental",
+        "submissionChannel": "web",
+        "isTest": 0,
+        "isBot": 0
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "OS-847291",
+      "timestamp": "2026-10-16T12:30:00Z",
+      "eventType": "offer_submitted",
+      "_openkpis": {
+        "listingId": "L-58291",
+        "offerType": "rental",
+        "submissionChannel": "web",
+        "isTest": 0,
+        "isBot": 0
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH submissions AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS submission_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS submitted_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'listing_id') AS listing_id,
+      (SELECT p.value.int_value FROM UNNEST(event_params) p WHERE p.key = 'is_test') AS is_test,
+      (SELECT p.value.int_value FROM UNNEST(event_params) p WHERE p.key = 'is_bot') AS is_bot
+    FROM `project.analytics.events_*`
+    WHERE event_name = 'offer_submitted'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT COUNT(DISTINCT submission_id) AS offer_submission_count
+  FROM submissions
+  WHERE submitted_at >= @report_start
+    AND submitted_at < @report_end
+    AND NULLIF(TRIM(submission_id), '') IS NOT NULL
+    AND NULLIF(TRIM(listing_id), '') IS NOT NULL
+    AND is_test = 0
+    AND is_bot = 0
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false before running this query.
+  -- Bind report_end_epoch_ms to the same UTC instant as report_end.
+  SELECT COUNT(DISTINCT _id) AS offer_submission_count
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'offer_submitted'
+    AND _acp_system_metadata.ingestTime < CAST('${report_end_epoch_ms}' AS BIGINT)
+    AND timestamp >= CAST('${report_start}' AS TIMESTAMP)
+    AND timestamp < CAST('${report_end}' AS TIMESTAMP)
+    AND NULLIF(TRIM(_id), '') IS NOT NULL
+    AND NULLIF(TRIM(_openkpis.listingId), '') IS NOT NULL
+    AND _openkpis.isTest = 0
+    AND _openkpis.isBot = 0
+
+Calculation Notes: |
+  1️⃣ Emit only saved, acknowledged purchase or rental offers. Exclude drafts, failed attempts, tests and bots.
+  2️⃣ Use the globally unique submission ID as the event ID and count it once across channels and retries.
+  3️⃣ Exclude submissions missing a submission ID or listing ID.
+  4️⃣ Use server confirmation time from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
+
+Business Use Case: |
+  1️⃣ Product teams investigate the offer form when submissions decline despite steady listing views.
+  2️⃣ Integration teams check partner connections when submissions fall in a single channel.
+  3️⃣ Product managers compare rental and purchase submissions to prioritize improvements to each journey.
+
+
+Source Data: [External Partner Data, Commerce Platform, Digital Analytics]
+
+Report Attributes: [Submission Date, Submission Hour, Listing ID, Offer Type, Submission Channel]
+
+Recommended Reporting Views: [Offer Submission Trends, Listing Conversion Funnel, Submission Channel Performance]
+
+Segment Eligibility: |
+  Offer Type EQUALS "rental"
+
+Related Metrics: [property-listing-views, new-property-listing-count]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T14:30:25.969379+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-01T22:04:26.044+00:00
+
