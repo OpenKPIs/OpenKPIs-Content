@@ -1,72 +1,64 @@
 # Event: Product Comparison
-# Generated: 2026-10-11T03:15:58.796Z
+# Generated: 2027-01-01T16:31:06.954Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Event Name: Product Comparison
-Event Serialization: always
+Aliases: [Compare Products, Product Compare, Comparison Tool Use]
+
+Event Serialization: One per completed comparison action
 
 Description: |
-  Custom compare_items event, fired when a shopper adds a product to, removes it from, or opens the side-by-side comparison tool. Carries the compared items[] and compare_count so tray use can be tied to purchase.
+  Records when a shopper adds or removes a product from a comparison list or views products side by side. It shows which products shoppers consider together.
 
 Category: Engagement
 
-Tags: [event, E-commerce: Product Discovery & Merchandising (Search/Filters/PDP)]
+Tags: [product comparison, product discovery, merchandising, comparison list]
 
-Industry: E-commerce
+Industry: [E-commerce, Retail]
 
-Priority: Medium
+Business Criticality: Medium
 
-Core Area: Discovery
+Journey / Navigation Area: [Discovery, Consideration]
 
+Owning Function: Merchandising
 
-Event Type: custom
+Scope: Event
 
-Aggregation Window: Event, Session, Daily, Weekly
+Measurement Channels: [Mobile App, Web]
+
+GA4 Collection Classification: Custom
+
+Adobe XDM Classification: Custom XDM
+
+Trigger Condition: WHEN a shopper adds or removes a product from the comparison list or a side-by-side comparison finishes loading, THEN emit product_comparison.
 
 GA4 Event: |
-  compare_items
+  product_comparison
 
 Adobe Event: |
-  compareItems
+  product_comparison
 
 W3 Data Layer: |
   {
     "digitalData": {
-      "page": {
-        "category": {
-          "pageType": "pdp"
-        }
-      },
-      "product": [
-        {
-          "productInfo": {
-            "productID": "SKU-1",
-            "productName": "item",
-            "manufacturer": "brand"
-          },
-          "category": {
-            "primaryCategory": "category"
-          },
-          "attributes": {
-            "item_variant": "variant",
-            "price": 100
-          }
-        }
-      ],
       "event": [
         {
           "eventInfo": {
-            "eventName": "compare_items",
+            "eventName": "product_comparison",
+            "eventId": "comparison-A123",
+            "timeStamp": "2026-11-18T14:30:00Z",
             "eventAction": "add"
           },
           "attributes": {
-            "compare_action": "add",
-            "compare_count": 2,
-            "item_list_id": "list-1",
-            "item_list_name": "list",
-            "currency": "USD",
-            "value": 100
+            "compareCount": 2
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "sku": "SKU-1"
           }
         }
       ]
@@ -74,156 +66,98 @@ W3 Data Layer: |
   }
 
 GA4 Data Layer: |
-  {
-    "event": "compare_items",
-    "compare_action": "add",
-    "compare_count": 2,
-    "item_list_id": "list-1",
-    "item_list_name": "list",
-    "page_type": "pdp",
-    "ecommerce": {
-      "currency": "USD",
-      "value": 100,
-      "items": [
-        {
-          "item_id": "SKU-1",
-          "item_name": "item",
-          "item_brand": "brand",
-          "item_category": "category",
-          "item_variant": "variant",
-          "price": 100
-        }
-      ]
-    }
-  }
-
-Adobe Client Data Layer: |
-  {
-    "event": "compareItems",
-    "eventInfo": {
+  [
+    {
+      "event": "product_comparison",
+      "event_id": "comparison-A123",
+      "occurred_at": "2026-11-18T14:30:00Z",
       "compare_action": "add",
       "compare_count": 2,
-      "item_list_id": "list-1",
-      "item_list_name": "list",
-      "page_type": "pdp",
-      "currency": "USD",
-      "value": 100
-    },
-    "productListItems": [
-      {
-        "SKU": "SKU-1",
-        "name": "item",
-        "priceTotal": 100,
-        "currencyCode": "USD",
-        "productCategories": [
-          {
-            "categoryName": "category"
-          }
-        ],
-        "selectedOptions": [
-          {
-            "attribute": "variant",
-            "value": "variant"
-          }
-        ],
-        "_<tenantId>": {
-          "brand": "brand"
-        }
-      }
-    ]
-  }
-
-XDM Mapping: |
-  {
-    "eventType": "compare_items",
-    "identityMap": {
-      "ECID": [
+      "items": [
         {
-          "id": "ecid-1",
-          "authenticatedState": "ambiguous",
-          "primary": true
+          "item_id": "SKU-1"
         }
       ]
-    },
-    "productListItems": [
-      {
-        "SKU": "SKU-1",
-        "name": "item",
-        "priceTotal": 100,
-        "currencyCode": "USD",
-        "productCategories": [
-          {
-            "categoryName": "category"
-          }
-        ],
-        "selectedOptions": [
-          {
-            "attribute": "variant",
-            "value": "variant"
-          }
-        ],
-        "_<tenantId>": {
-          "brand": "brand"
-        }
-      }
-    ],
-    "_<tenantId>": {
-      "compareAction": "add",
-      "compareCount": 2,
-      "itemListId": "list-1",
-      "itemListName": "list",
-      "pageType": "pdp",
-      "value": 100
     }
-  }
+  ]
 
-Parameters: |
-  {
-    "compare_action": "string - add, remove or view; which compare-tray action fired the event",
-    "items": "array - products affected: item_id, item_name, item_brand, item_category, item_variant, price; all tray items on view",
-    "compare_count": "integer - number of products in the comparison tray after the action",
-    "item_list_id": "string - optional; id of the list the product was added from, e.g. category_shoes",
-    "item_list_name": "string - optional; name of the list the product was added from, e.g. Running Shoes",
-    "page_type": "string - optional; page where the action happened: plp, pdp, search or compare",
-    "currency": "string - optional; ISO 4217 code for item prices, required if value is sent",
-    "value": "number - optional; sum of price across items in the hit"
-  }
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "product_comparison",
+      "eventInfo": {
+        "eventId": "comparison-A123",
+        "timestamp": "2026-11-18T14:30:00Z",
+        "compareAction": "add",
+        "compareCount": 2
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1"
+        }
+      ]
+    }
+  ]
 
+XDM Mapping: |
+  [
+    {
+      "_id": "comparison-A123",
+      "timestamp": "2026-11-18T14:30:00Z",
+      "eventType": "product_comparison",
+      "productListItems": [
+        {
+          "SKU": "SKU-1"
+        }
+      ],
+      "_openkpis": {
+        "compareAction": "add",
+        "compareCount": 2
+      }
+    }
+  ]
 
+Calculation Notes: |
+  1️⃣ For add or remove, send only the changed product. For view, send every product displayed.
+  2️⃣ Record the resulting list size. Exclude failed changes and attempts that leave the list unchanged.
+  3️⃣ At commit, the comparison system assigns a unique event ID and freezes the action details and time.
+  4️⃣ Use one logical sender per destination. Retries reuse the original event ID, details and action time.
+  5️⃣ Deduplicate by event ID. Each newly loaded comparison view receives a new ID.
+
+Business Use Case: |
+  1️⃣ Merchandisers create buying guides for products shoppers frequently compare side by side.
+  2️⃣ Product teams test a clearer comparison button when additions are frequent but comparison views are rare.
+  3️⃣ Merchandisers review product specifications when shoppers frequently remove a particular product.
 
 Dependencies:
-  Events: [product-view, product-list-view, add-to-cart]
-  Metrics: [products-compared]
-  Dimensions: [product-name, item-category, page-type]
-  KPIs: [item-view-to-cart-rate]
+  Dimensions: [product-sku]
 
-Source Data: Digital Analytics (GA4)
+Source Data: [Commerce Platform, Digital Analytics]
 
-    Report Attributes: |
-  compare_action; Product Name; Item Category; Page Type; Item List Name; Device Category
+Report Attributes: [Comparison Action, Comparison List Size, Product SKU]
 
-    Dashboard Usage: [Product Discovery Funnel, Merchandising Performance, Category Comparison Insights]
+Segment Eligibility: |
+  Comparison Action EQUALS "view"
 
-    Segment Eligibility: |
-  true
 
-    Related Dimensions: [product-name, item-category, page-type, device-category, price-band]
 
-    
-    Derived Metrics: [products-compared]
 
-    
-    Data Sensitivity: Internal
 
-    Contains PII: No
+Data Sensitivity: Internal
 
-    Status: draft
+Contains PII: No
 
-    Contributed By: devyendarm
+Status: draft
 
-    Created At: 2026-10-11T03:15:49.003+00:00
+Version: 1.0.0
 
-    Last Modified By: devyendarm
+Validation Status: qa_passed
 
-    Last Modified At: 2026-10-11T03:15:58.472+00:00
+Contributed By: devyendarm
+
+Created At: 2027-01-01T16:30:57.932+00:00
+
+Last Modified By: devyendarm
+
+Last Modified At: 2027-01-01T16:31:06.593+00:00
 
