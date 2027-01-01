@@ -1,387 +1,177 @@
 # Dimension: Property Feature Category
-# Generated: 2026-09-04T15:30:21.478Z
+# Generated: 2027-01-01T17:03:49.147Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Dimension Name: Property Feature Category
+Aliases: [Property Amenity Category, Listing Feature Category, Amenity Group]
+
 
 Description: |
-  Classifies each canonical property feature assigned to a listing into one governed functional category, such as Parking, Accessibility, Utilities, or Safety and Security. It supports consistent analysis of property inventory, feature demand, search behavior, and listing engagement by feature category.
+  Groups each feature assigned to a property listing by its function, such as Parking, Accessibility or Utilities. It helps teams compare which kinds of features listings offer.
 
 Category: Engagement
 
-Tags: [dimension]
+Tags: [property listings, amenities, property features, property discovery]
 
-Industry: Technology
+Industry: [Technology, Travel & Hospitality]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Discovery
+Journey / Navigation Area: [Discovery]
 
-Scope: Item
+Owning Function: Product Management
+
+Scope: Product
+
+Measurement Channels: [Backend / API]
 
 Data Type: string
 
-Aggregation Window: Event
 
+GA4 Event: |
+  property_feature_snapshot — records the category of an active feature on a property listing
 
+Adobe Event: |
+  property_feature_snapshot — records the category of an active feature on a property listing
 
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "property_feature_snapshot",
+            "eventId": "PFS-4821-007-20261118",
+            "timeStamp": "2026-11-18T12:00:00Z"
+          }
+        }
+      ],
+      "product": [
+        {
+          "productInfo": {
+            "productID": "L-4821"
+          },
+          "attributes": {
+            "propertyFeatureCode": "F-007",
+            "propertyFeatureCategory": "Parking"
+          }
+        }
+      ]
+    }
+  }
 
+GA4 Data Layer: |
+  [
+    {
+      "event": "property_feature_snapshot",
+      "event_id": "PFS-4821-007-20261118",
+      "occurred_at": "2026-11-18T12:00:00Z",
+      "listing_id": "L-4821",
+      "property_feature_code": "F-007",
+      "property_feature_category": "Parking"
+    }
+  ]
 
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "property_feature_snapshot",
+      "eventInfo": {
+        "eventId": "PFS-4821-007-20261118",
+        "timestamp": "2026-11-18T12:00:00Z"
+      },
+      "data": {
+        "listingId": "L-4821",
+        "propertyFeatureCode": "F-007",
+        "propertyFeatureCategory": "Parking"
+      }
+    }
+  ]
 
+XDM Mapping: |
+  [
+    {
+      "_id": "PFS-4821-007-20261118",
+      "timestamp": "2026-11-18T12:00:00Z",
+      "eventType": "property_feature_snapshot",
+      "_openkpis": {
+        "listingId": "L-4821",
+        "propertyFeatureCode": "F-007",
+        "propertyFeatureCategory": "Parking"
+      }
+    }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  WITH ranked_categories AS (
+  WITH snapshots AS (
     SELECT
-      c.category_id,
-      c.category_version_id,
-      c.category_name,
-      c.effective_from,
-      c.effective_to,
-      c.updated_at,
-      c.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY c.category_id, c.category_version_id
-        ORDER BY c.updated_at DESC, c.ingestion_timestamp DESC
-      ) AS row_number
-    FROM `your-project.property_feature_taxonomy.feature_categories` AS c
-    WHERE c.category_id IS NOT NULL
-      AND c.category_version_id IS NOT NULL
-      AND c.category_name IS NOT NULL
-      AND c.effective_from IS NOT NULL
-  ),
-  categories AS (
-    SELECT * EXCEPT (row_number)
-    FROM ranked_categories
-    WHERE row_number = 1
-  ),
-  ranked_features AS (
-    SELECT
-      f.feature_id,
-      f.feature_version_id,
-      f.feature_name,
-      f.category_id,
-      f.effective_from,
-      f.effective_to,
-      f.updated_at,
-      f.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY f.feature_id, f.feature_version_id
-        ORDER BY f.updated_at DESC, f.ingestion_timestamp DESC
-      ) AS row_number
-    FROM `your-project.property_feature_taxonomy.property_features` AS f
-    WHERE f.feature_id IS NOT NULL
-      AND f.feature_version_id IS NOT NULL
-      AND f.category_id IS NOT NULL
-      AND f.feature_name IS NOT NULL
-      AND f.effective_from IS NOT NULL
-  ),
-  features AS (
-    SELECT * EXCEPT (row_number)
-    FROM ranked_features
-    WHERE row_number = 1
-  ),
-  ranked_assignments AS (
-    SELECT
-      a.property_id,
-      a.feature_id,
-      a.is_enabled,
-      a.effective_from,
-      a.effective_to,
-      a.updated_at,
-      a.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY a.property_id, a.feature_id, a.effective_from
-        ORDER BY a.updated_at DESC, a.ingestion_timestamp DESC
-      ) AS row_number
-    FROM `your-project.property_listing_management.property_feature_assignments` AS a
-    WHERE a.property_id IS NOT NULL
-      AND a.feature_id IS NOT NULL
-      AND a.effective_from IS NOT NULL
-  ),
-  assignments AS (
-    SELECT * EXCEPT (row_number)
-    FROM ranked_assignments
-    WHERE row_number = 1
-      AND COALESCE(is_enabled, FALSE) = TRUE
-  ),
-  temporal_intersections AS (
-    SELECT
-      a.property_id,
-      f.feature_id,
-      f.feature_version_id,
-      f.feature_name,
-      c.category_id,
-      c.category_version_id,
-      c.category_name,
-      GREATEST(
-        a.effective_from,
-        f.effective_from,
-        c.effective_from
-      ) AS valid_from,
-      LEAST(
-        COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59+00'),
-        COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59+00'),
-        COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-      ) AS valid_to_raw,
-      GREATEST(
-        COALESCE(a.updated_at, TIMESTAMP '1970-01-01 00:00:00+00'),
-        COALESCE(f.updated_at, TIMESTAMP '1970-01-01 00:00:00+00'),
-        COALESCE(c.updated_at, TIMESTAMP '1970-01-01 00:00:00+00')
-      ) AS source_updated_at
-    FROM assignments AS a
-    INNER JOIN features AS f
-      ON a.feature_id = f.feature_id
-     AND a.effective_from < COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-     AND f.effective_from < COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-    INNER JOIN categories AS c
-      ON f.category_id = c.category_id
-     AND a.effective_from < COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-     AND f.effective_from < COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-     AND c.effective_from < COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-     AND c.effective_from < COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59+00')
-  ),
-  resolved_history AS (
-    SELECT *
-    FROM temporal_intersections
-    WHERE valid_from < valid_to_raw
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS snapshot_at,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'listing_id') AS listing_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_feature_code') AS property_feature_code,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'property_feature_category') AS property_feature_category
+    FROM `{{GA4_PROJECT}}.{{GA4_DATASET}}.events_*`
+    WHERE event_name = 'property_feature_snapshot'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
   )
-  SELECT
-    TO_HEX(MD5(CONCAT(
-      LOWER(TRIM(CAST(category_id AS STRING))),
-      '|',
-      LOWER(TRIM(CAST(category_version_id AS STRING)))
-    ))) AS property_feature_category_key,
-    TO_HEX(MD5(CONCAT(
-      LOWER(TRIM(CAST(feature_id AS STRING))),
-      '|',
-      LOWER(TRIM(CAST(feature_version_id AS STRING)))
-    ))) AS property_feature_key,
-    property_id,
-    category_id AS property_feature_category_id,
-    category_name AS property_feature_category,
-    feature_id AS property_feature_id,
-    feature_name AS property_feature_name,
-    valid_from,
-    IF(
-      valid_to_raw = TIMESTAMP '9999-12-31 23:59:59+00',
-      NULL,
-      valid_to_raw
-    ) AS valid_to,
-    source_updated_at,
-    CURRENT_TIMESTAMP() AS dimension_loaded_at,
-    valid_to_raw = TIMESTAMP '9999-12-31 23:59:59+00' AS is_current
-  FROM resolved_history;
+  SELECT DISTINCT event_id, snapshot_at, listing_id, property_feature_code, property_feature_category
+  FROM snapshots
+  WHERE snapshot_at >= @report_start
+    AND snapshot_at < @report_end
+    AND event_id IS NOT NULL
+    AND listing_id IS NOT NULL
+    AND property_feature_code IS NOT NULL
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  WITH ranked_categories AS (
-    SELECT
-      c.category_id,
-      c.category_version_id,
-      c.category_name,
-      c.effective_from,
-      c.effective_to,
-      c.updated_at,
-      c.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY c.category_id, c.category_version_id
-        ORDER BY c.updated_at DESC, c.ingestion_timestamp DESC
-      ) AS row_number
-    FROM property_feature_taxonomy_categories_dataset AS c
-    WHERE c.category_id IS NOT NULL
-      AND c.category_version_id IS NOT NULL
-      AND c.category_name IS NOT NULL
-      AND c.effective_from IS NOT NULL
-  ),
-  categories AS (
-    SELECT
-      category_id,
-      category_version_id,
-      category_name,
-      effective_from,
-      effective_to,
-      updated_at,
-      ingestion_timestamp
-    FROM ranked_categories
-    WHERE row_number = 1
-  ),
-  ranked_features AS (
-    SELECT
-      f.feature_id,
-      f.feature_version_id,
-      f.feature_name,
-      f.category_id,
-      f.effective_from,
-      f.effective_to,
-      f.updated_at,
-      f.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY f.feature_id, f.feature_version_id
-        ORDER BY f.updated_at DESC, f.ingestion_timestamp DESC
-      ) AS row_number
-    FROM property_feature_taxonomy_features_dataset AS f
-    WHERE f.feature_id IS NOT NULL
-      AND f.feature_version_id IS NOT NULL
-      AND f.category_id IS NOT NULL
-      AND f.feature_name IS NOT NULL
-      AND f.effective_from IS NOT NULL
-  ),
-  features AS (
-    SELECT
-      feature_id,
-      feature_version_id,
-      feature_name,
-      category_id,
-      effective_from,
-      effective_to,
-      updated_at,
-      ingestion_timestamp
-    FROM ranked_features
-    WHERE row_number = 1
-  ),
-  ranked_assignments AS (
-    SELECT
-      a.property_id,
-      a.feature_id,
-      a.is_enabled,
-      a.effective_from,
-      a.effective_to,
-      a.updated_at,
-      a.ingestion_timestamp,
-      ROW_NUMBER() OVER (
-        PARTITION BY a.property_id, a.feature_id, a.effective_from
-        ORDER BY a.updated_at DESC, a.ingestion_timestamp DESC
-      ) AS row_number
-    FROM property_listing_feature_assignments_dataset AS a
-    WHERE a.property_id IS NOT NULL
-      AND a.feature_id IS NOT NULL
-      AND a.effective_from IS NOT NULL
-  ),
-  assignments AS (
-    SELECT
-      property_id,
-      feature_id,
-      is_enabled,
-      effective_from,
-      effective_to,
-      updated_at,
-      ingestion_timestamp
-    FROM ranked_assignments
-    WHERE row_number = 1
-      AND COALESCE(is_enabled, FALSE) = TRUE
-  ),
-  temporal_intersections AS (
-    SELECT
-      a.property_id,
-      f.feature_id,
-      f.feature_version_id,
-      f.feature_name,
-      c.category_id,
-      c.category_version_id,
-      c.category_name,
-      GREATEST(
-        a.effective_from,
-        f.effective_from,
-        c.effective_from
-      ) AS valid_from,
-      LEAST(
-        COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59'),
-        COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59'),
-        COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-      ) AS valid_to_raw,
-      GREATEST(
-        COALESCE(a.updated_at, TIMESTAMP '1970-01-01 00:00:00'),
-        COALESCE(f.updated_at, TIMESTAMP '1970-01-01 00:00:00'),
-        COALESCE(c.updated_at, TIMESTAMP '1970-01-01 00:00:00')
-      ) AS source_updated_at
-    FROM assignments AS a
-    INNER JOIN features AS f
-      ON a.feature_id = f.feature_id
-     AND a.effective_from < COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-     AND f.effective_from < COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-    INNER JOIN categories AS c
-      ON f.category_id = c.category_id
-     AND a.effective_from < COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-     AND f.effective_from < COALESCE(c.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-     AND c.effective_from < COALESCE(a.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-     AND c.effective_from < COALESCE(f.effective_to, TIMESTAMP '9999-12-31 23:59:59')
-  ),
-  resolved_history AS (
-    SELECT
-      property_id,
-      feature_id,
-      feature_version_id,
-      feature_name,
-      category_id,
-      category_version_id,
-      category_name,
-      valid_from,
-      valid_to_raw,
-      source_updated_at
-    FROM temporal_intersections
-    WHERE valid_from < valid_to_raw
-  )
-  SELECT
-    MD5(CONCAT(
-      LOWER(TRIM(CAST(category_id AS STRING))),
-      '|',
-      LOWER(TRIM(CAST(category_version_id AS STRING)))
-    )) AS property_feature_category_key,
-    MD5(CONCAT(
-      LOWER(TRIM(CAST(feature_id AS STRING))),
-      '|',
-      LOWER(TRIM(CAST(feature_version_id AS STRING)))
-    )) AS property_feature_key,
-    property_id,
-    category_id AS property_feature_category_id,
-    category_name AS property_feature_category,
-    feature_id AS property_feature_id,
-    feature_name AS property_feature_name,
-    valid_from,
-    CASE
-      WHEN valid_to_raw = TIMESTAMP '9999-12-31 23:59:59' THEN NULL
-      ELSE valid_to_raw
-    END AS valid_to,
-    source_updated_at,
-    CURRENT_TIMESTAMP() AS dimension_loaded_at,
-    CASE
-      WHEN valid_to_raw = TIMESTAMP '9999-12-31 23:59:59' THEN TRUE
-      ELSE FALSE
-    END AS is_current
-  FROM resolved_history;
+  -- Configure drop_system_columns=false before running this query.
+  SELECT DISTINCT
+    _id AS event_id,
+    timestamp AS snapshot_at,
+    _openkpis.listingId AS listing_id,
+    _openkpis.propertyFeatureCode AS property_feature_code,
+    _openkpis.propertyFeatureCategory AS property_feature_category
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'property_feature_snapshot'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND _id IS NOT NULL
+    AND _openkpis.listingId IS NOT NULL
+    AND _openkpis.propertyFeatureCode IS NOT NULL
 
 Calculation Notes: |
-  Resolve the category by joining each valid listing-feature assignment to its canonical property feature code and then to the governed, effective-dated property feature taxonomy. For event analysis, select the category whose effective period contains the event timestamp; for inventory snapshots, use the category and listing-feature assignment valid at the snapshot timestamp. Treat effective-from timestamps as inclusive and effective-to timestamps as exclusive, and prohibit overlapping active category mappings for the same canonical feature code. Assign 'Unknown' only when a valid canonical feature assignment has no applicable category mapping; do not create a category record when no feature assignment exists. Deduplicate the same canonical feature within a listing and effective period for listing counts while retaining records that differ by source lineage, verification status, or effective period. Preserve Type 2 history and do not restate historical categories after taxonomy changes unless an approved historical restatement is performed. Category values must come from the governed taxonomy and must not be derived from hardcoded property boolean columns, raw feature labels, free text, or embedded category labels.
+  1️⃣ Use one immutable snapshot ID per active listing and feature code at each snapshot time. Reuse it on retries.
+  2️⃣ The source assigns one category effective at snapshot time, using inclusive starts and exclusive ends.
+  3️⃣ The source assigns “Unknown” only when no category applies to the feature.
+  4️⃣ Include snapshots taken from the reporting period start up to, but excluding, its end.
+  5️⃣ Include events received by each analytics platform before the reporting period ended. Coverage may differ.
 
 Business Use Case: |
-  The Product analytics team compares search-filter engagement with available listing inventory by property feature category and identifies strong demand but low coverage for Parking and Accessibility in selected markets. Product leadership then prioritizes structured feature collection for those categories, and partner teams ask brokers and property managers to enrich affected listings.
+  1️⃣ Product managers compare amenity coverage with search demand to prioritize new listing fields.
+  2️⃣ Listing teams investigate frequent Unknown categories and correct gaps in the feature classification.
 
 
-Source Data: Property Listing Management System and Property Feature Taxonomy Service
+Source Data: [Offline Operational System, Product Information, Digital Analytics]
 
-Report Attributes: |
-  ["Property Feature","Property Type","Property Subtype","Listing Status","Market","City","Neighborhood","Price Band","Bedroom Count","Bathroom Count","Feature Verification Status","Feature Source","Listing Channel","Listing Created Date"]
-
-Dashboard Usage: [Property Inventory Quality Dashboard, Search and Filter Engagement Dashboard, Listing Content Completeness Dashboard, Feature Demand and Supply Dashboard, Property Discovery Conversion Dashboard, Market Inventory Composition Dashboard]
+Report Attributes: [Listing ID, Property Feature Code, Property Feature Category, Snapshot Date]
 
 Segment Eligibility: |
-  true
+  Property Feature Category EQUALS "Parking"
 
-Related Dimensions: [Property Feature, Listing, Property, Property Type, Property Subtype, Listing Status, Feature Verification Status, Feature Source, Market, Location]
+Related Dimensions: [property-type, listing-verification-status]
 
-Derived Dimensions: [Property Feature Category Group, Property Feature Search Facet, Premium Feature Indicator, Accessibility Feature Indicator, Sustainability Feature Indicator, Outdoor Feature Indicator]
 
-Data Sensitivity: internal
+Data Sensitivity: Internal
 
 Contains PII: No
 
 Status: draft
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
 
 Contributed By: devyendarm
 
@@ -389,4 +179,5 @@ Created At: 2026-09-04T15:30:18.956425+00:00
 
 Last Modified By: devyendarm
 
+Last Modified At: 2027-01-01T17:03:48.838+00:00
 
