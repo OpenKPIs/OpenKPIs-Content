@@ -1,106 +1,158 @@
 # Dimension: Transaction Channel
-# Generated: 2026-09-05T17:30:26.153Z
+# Generated: 2027-01-02T05:02:48.149Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 Dimension Name: Transaction Channel
+Aliases: [Transaction Medium, Banking Channel]
+
 
 Description: |
-  Identifies the medium through which a financial transaction is conducted, such as online banking, mobile app, or in-person branch visit.
+  Identifies where a customer completed a financial transaction, such as through online banking, a mobile app or a bank branch. It helps banks compare demand across service channels.
 
 Category: Conversion
 
-Tags: [dimension]
+Tags: [banking, financial transactions, service channels, payments]
 
-Industry: FinTech & Banking
+Industry: [Finance]
 
-Priority: High
+Business Criticality: High
 
-Core Area: Generic
+Journey / Navigation Area: [Store Experience, Payment]
+
+Owning Function: Payments
 
 Scope: Event
 
+Measurement Channels: [Other Offline, Mobile App, Web]
+
 Data Type: string
 
-Aggregation Window: Event
 
 GA4 Event: |
-  purchase
+  financial_transaction_completed — records the channel used to complete a financial transaction
 
 Adobe Event: |
-  transaction
+  financial_transaction_completed — records the channel used to complete a financial transaction
 
 W3 Data Layer: |
-  {"transaction":{"channel":"online banking"}}
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "financial_transaction_completed",
+            "eventId": "evt-7f83a21c",
+            "timeStamp": "2026-10-16T12:00:00Z"
+          },
+          "attributes": {
+            "transactionChannel": "Mobile app"
+          }
+        }
+      ]
+    }
+  }
 
 GA4 Data Layer: |
-  {"event":"purchase","ecommerce":{"transaction_channel":"online banking"}}
+  [
+    {
+      "event": "financial_transaction_completed",
+      "event_id": "evt-7f83a21c",
+      "occurred_at": "2026-10-16T12:00:00Z",
+      "transaction_channel": "Mobile app"
+    }
+  ]
 
 Adobe Client Data Layer: |
-  {"event":"transaction","transaction":{"channel":"online banking"}}
+  [
+    {
+      "event": "financial_transaction_completed",
+      "eventInfo": {
+        "eventId": "evt-7f83a21c",
+        "timestamp": "2026-10-16T12:00:00Z"
+      },
+      "data": {
+        "transactionChannel": "Mobile app"
+      }
+    }
+  ]
 
 XDM Mapping: |
-  {"_experience":{"analytics":{"event1":{"transactionChannel":"online banking"}}}}
+  [
+    {
+      "_id": "evt-7f83a21c",
+      "timestamp": "2026-10-16T12:00:00Z",
+      "eventType": "financial_transaction_completed",
+      "_openkpis": {
+        "transactionChannel": "Mobile app"
+      }
+    }
+  ]
 
 Google Analytics SQL: |
-  -- ==========================================
-  -- 1. GOOGLE BIGQUERY SQL
-  -- ==========================================
-  SELECT
-    event_date,
-    user_pseudo_id,
-    MAX(IF(param.key = 'transaction_channel', param.value.string_value, NULL)) AS transaction_channel
-  FROM
-    `your-project.analytics_123456789.events_*`,
-    UNNEST(event_params) AS param
-  WHERE
-    event_name = 'purchase'
-  GROUP BY
-    event_date,
-    user_pseudo_id;
+  WITH transactions AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS completed_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'transaction_channel') AS transaction_channel
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE event_name = 'financial_transaction_completed'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, completed_at, transaction_channel
+  FROM transactions
+  WHERE completed_at >= @report_start
+    AND completed_at < @report_end
+    AND event_id IS NOT NULL
+    AND event_id <> ''
 
 AEP Query Service SQL: |
-  -- ==========================================
-  -- 2. ADOBE AEP QUERY SERVICE SQL
-  -- ==========================================
-  SELECT
-    eventDate AS event_date,
-    identityMap AS user_id,
-    MAX(CASE WHEN eventType = 'transaction' THEN transaction.channel ELSE NULL END) AS transaction_channel
-  FROM
-    aep_backend_dataset
-  WHERE
-    eventType = 'transaction'
-  GROUP BY
-    eventDate,
-    identityMap;
+  -- Configure the Query Service session with drop_system_columns=false.
+  SELECT DISTINCT
+    _id AS event_id,
+    timestamp AS completed_at,
+    _openkpis.transactionChannel AS transaction_channel
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'financial_transaction_completed'
+    AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+    AND timestamp >= $report_start
+    AND timestamp < $report_end
+    AND _id IS NOT NULL
+    AND _id <> ''
 
 Calculation Notes: |
-  Ensure accurate mapping of transaction channels; exclude test transactions and apply session timeout rules of 30 minutes.
+  1️⃣ Require one unique event ID per completed transaction and reuse its original channel and time on retries.
+  2️⃣ Exclude test transactions at source and omit records without an event ID.
+  3️⃣ Use the recorded channel unchanged, including a missing value when the source supplies none.
+  4️⃣ Include transactions completed from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
 
 Business Use Case: |
-  Executives can analyze which channels drive the most conversions and allocate resources to optimize underperforming channels.
+  1️⃣ Payments teams compare transaction volumes by channel to prioritize improvements to digital banking.
+  2️⃣ Branch managers adjust staffing when transaction demand shifts between branches and digital channels.
 
 
-Source Data: Digital Analytics
+Source Data: [Digital Analytics, Offline Operational System, Finance or ERP]
 
-Report Attributes: |
-  ["Region","Time of Day"]
-
-Dashboard Usage: [Conversion Analysis Dashboard, Channel Performance Dashboard]
+Report Attributes: [Transaction Channel, Transaction Completion Time]
 
 Segment Eligibility: |
-  true
+  Transaction Channel EQUALS "Mobile app"
 
-Related Dimensions: [Transaction Type, Customer Segment]
+Related Dimensions: [payment-method, customer-segment]
 
-Derived Dimensions: [Channel Performance]
+Derived Dimensions: [coupon-code, fulfillment-method]
 
-Data Sensitivity: internal
+Data Sensitivity: Internal
 
 Contains PII: No
 
 Status: draft
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
 
 Contributed By: devyendarm
 
@@ -108,4 +160,5 @@ Created At: 2026-09-05T17:30:25.799499+00:00
 
 Last Modified By: devyendarm
 
+Last Modified At: 2027-01-02T05:02:47.677+00:00
 
