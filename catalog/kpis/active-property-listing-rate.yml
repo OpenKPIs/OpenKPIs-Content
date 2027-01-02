@@ -1,15 +1,15 @@
 # KPI: Active Property Listing Rate
-# Generated: 2027-01-02T03:00:50.107Z
+# Generated: 2027-01-02T07:07:10.526Z
 # Contributed by: devyendarm
 # Last modified by: devyendarm
 
 KPI Name: Active Property Listing Rate
 Aliases: [Active Listing Rate, Searchable Listing Rate, Discoverable Property Listing Rate]
 
-Formula: Active property listings ÷ Eligible property listings intended for marketing × 100
+Formula: Active property listings ÷ Property listings due to be advertised × 100
 
 Description: |
-  Of eligible property listings intended for marketing, the percentage that are approved, available, published, indexed and searchable in at least one enabled customer-facing channel.
+  Of all property listings due to be advertised, the percentage that customers can find in search results on at least one website or app. A low rate can reveal problems with listing visibility.
 
 Category: Operational Efficiency
 
@@ -32,10 +32,10 @@ Measure Type: Percentage
 Aggregation Window: [Daily]
 
 GA4 Event: |
-  property_listing_snapshot — records marketing eligibility and search visibility for each property listing
+  property_listing_snapshot — records whether a listing is due for advertising and visible in search
 
 Adobe Event: |
-  property_listing_snapshot — records marketing eligibility and search visibility for each property listing
+  property_listing_snapshot — records whether a listing is due for advertising and visible in search
 
 W3 Data Layer: |
   {
@@ -112,7 +112,8 @@ XDM Mapping: |
   ]
 
 Google Analytics SQL: |
-  -- Bind UTC bounds covering the selected market-local snapshot date.
+  -- Bind UTC bounds covering the selected market-local date and its YYYY-MM-DD snapshot date.
+  -- Require one immutable event ID per listing, market and local date, including retries.
   WITH snapshots AS (
     SELECT DISTINCT
       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
@@ -133,11 +134,14 @@ Google Analytics SQL: |
   FROM snapshots
   WHERE occurred_at >= @report_start AND occurred_at < @report_end
     AND snapshot_date = @snapshot_date AND eligibility = 'Eligible'
-    AND NULLIF(TRIM(event_id), '') IS NOT NULL AND NULLIF(TRIM(listing_id), '') IS NOT NULL
+    AND NULLIF(TRIM(event_id), '') IS NOT NULL
+    AND NULLIF(TRIM(listing_id), '') IS NOT NULL
+    AND NULLIF(TRIM(market_id), '') IS NOT NULL
   GROUP BY market_id, snapshot_date
 
 AEP Query Service SQL: |
-  -- Configure drop_system_columns=false and bind the same UTC end instant in epoch milliseconds.
+  -- Configure drop_system_columns=false and bind the UTC report end in epoch milliseconds.
+  -- Use the same local date and UTC bounds as GA4 and one immutable event ID per daily listing snapshot.
   WITH snapshots AS (
     SELECT DISTINCT _id AS event_id,
       _openkpis.listingId AS listing_id,
@@ -156,25 +160,27 @@ AEP Query Service SQL: |
       / NULLIF(COUNT(DISTINCT listing_id), 0) AS active_property_listing_rate
   FROM snapshots
   WHERE snapshot_date = '{{SNAPSHOT_DATE}}' AND eligibility = 'Eligible'
-    AND NULLIF(TRIM(event_id), '') IS NOT NULL AND NULLIF(TRIM(listing_id), '') IS NOT NULL
+    AND NULLIF(TRIM(event_id), '') IS NOT NULL
+    AND NULLIF(TRIM(listing_id), '') IS NOT NULL
+    AND NULLIF(TRIM(market_id), '') IS NOT NULL
   GROUP BY market_id, snapshot_date
 
 Calculation Notes: |
-  1️⃣ Take each market's daily snapshot at 23:59:59 local time.
-  2️⃣ Include paused or reviewed listings in their marketing window. Exclude test, deleted and expired listings.
-  3️⃣ Count each canonical listing once daily. Retries must retain the original snapshot and event ID.
-  4️⃣ Include only events received by each analytics platform before the reporting period ended.
-  5️⃣ Return no row for a market and date with no eligible listings.
+  1️⃣ Count each listing once per market at 23:59:59 local time. Retries keep the original status and event ID.
+  2️⃣ Include listings due for advertising, even if paused or under review. Exclude test, deleted and expired listings.
+  3️⃣ Active listings must be approved, available, published, indexed and searchable on an enabled site or app.
+  4️⃣ Include only events received by each analytics platform before the reporting period ended. Delivery times may differ.
+  5️⃣ Return no row for a market and date with no listings due to be advertised.
 
 Business Use Case: |
-  1️⃣ E-commerce Operations investigates publication and indexing failures when a market falls below 90%.
-  2️⃣ Marketplace teams review moderation queues when the daily rate drops by more than five percentage points.
-  3️⃣ Product teams check whether search visibility recovers after listing publication fixes.
+  1️⃣ E-commerce Operations checks publishing failures when a market's active listing rate falls below target.
+  2️⃣ Marketplace teams review approval delays when the share of inactive listings rises.
+  3️⃣ Product teams check whether search visibility improves after fixing listing issues.
 
 
 Source Data: [Offline Operational System, Application or Server Logs, Product Information, Commerce Platform, Digital Analytics]
 
-Report Attributes: [Market, Snapshot date, Listing activity status]
+Report Attributes: [Market, Listing status date, Listing activity status]
 
 Recommended Reporting Views: [Property Inventory Health, Marketplace Search Visibility, Listing Operations]
 
@@ -198,5 +204,5 @@ Created At: 2026-09-04T13:30:18.160091+00:00
 
 Last Modified By: devyendarm
 
-Last Modified At: 2027-01-02T03:00:49.714+00:00
+Last Modified At: 2027-01-02T07:07:10.194+00:00
 
