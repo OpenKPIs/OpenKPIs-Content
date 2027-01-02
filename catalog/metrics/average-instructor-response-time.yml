@@ -1,0 +1,226 @@
+# Metric: Average Instructor Response Time
+# Generated: 2027-01-02T06:04:56.917Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Metric Name: Average Instructor Response Time
+Aliases: [Average Teacher Response Time, Average Faculty Response Time, Mean Instructor Reply Time]
+
+Formula: Total instructor response time in hours ÷ Answered learner inquiries
+
+Description: |
+  The average number of hours learners wait for the first human reply from their assigned instructor or authorized teaching staff on answered inquiries. It helps identify delays in learner support.
+
+Category: Operational Efficiency
+
+Tags: [learner support, instructor responsiveness, response time, online learning]
+
+Industry: [Education]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Customer Service]
+
+Owning Function: Customer Support
+
+Scope: Event
+
+Measurement Channels: [Backend / API, Mobile App, Web]
+
+Measure Type: Average
+
+Aggregation Window: [Monthly, Weekly, Daily, Selected Reporting Period]
+
+GA4 Event: |
+  learner_inquiry_created — opens a new question from an enrolled learner, excluding follow-ups before a reply
+  instructor_reply_created — records a visible human reply from the assigned instructor or authorized teaching staff
+
+Adobe Event: |
+  learner_inquiry_created — opens a new question from an enrolled learner, excluding follow-ups before a reply
+  instructor_reply_created — records a visible human reply from the assigned instructor or authorized teaching staff
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "learner_inquiry_created",
+            "eventId": "EV-INQ-84021",
+            "timeStamp": "2026-10-12T09:00:00Z"
+          },
+          "attributes": {
+            "inquiryCycleId": "IC-84021",
+            "courseId": "COURSE-204",
+            "inquiryChannel": "Discussion forum"
+          }
+        },
+        {
+          "eventInfo": {
+            "eventName": "instructor_reply_created",
+            "eventId": "EV-REP-84022",
+            "timeStamp": "2026-10-12T11:30:00Z"
+          },
+          "attributes": {
+            "inquiryCycleId": "IC-84021"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "learner_inquiry_created",
+      "event_id": "EV-INQ-84021",
+      "occurred_at": "2026-10-12T09:00:00Z",
+      "inquiry_cycle_id": "IC-84021",
+      "course_id": "COURSE-204",
+      "inquiry_channel": "Discussion forum"
+    },
+    {
+      "event": "instructor_reply_created",
+      "event_id": "EV-REP-84022",
+      "occurred_at": "2026-10-12T11:30:00Z",
+      "inquiry_cycle_id": "IC-84021"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "learner_inquiry_created",
+      "eventInfo": {
+        "eventId": "EV-INQ-84021",
+        "timestamp": "2026-10-12T09:00:00Z"
+      },
+      "data": {
+        "inquiryCycleId": "IC-84021",
+        "courseId": "COURSE-204",
+        "inquiryChannel": "Discussion forum"
+      }
+    },
+    {
+      "event": "instructor_reply_created",
+      "eventInfo": {
+        "eventId": "EV-REP-84022",
+        "timestamp": "2026-10-12T11:30:00Z"
+      },
+      "data": {
+        "inquiryCycleId": "IC-84021"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "EV-INQ-84021",
+      "timestamp": "2026-10-12T09:00:00Z",
+      "eventType": "learner_inquiry_created",
+      "_openkpis": {
+        "inquiryCycleId": "IC-84021",
+        "courseId": "COURSE-204",
+        "inquiryChannel": "Discussion forum"
+      }
+    },
+    {
+      "_id": "EV-REP-84022",
+      "timestamp": "2026-10-12T11:30:00Z",
+      "eventType": "instructor_reply_created",
+      "_openkpis": {
+        "inquiryCycleId": "IC-84021"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH received AS (
+    SELECT event_name,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_id') AS event_id,
+      (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'inquiry_cycle_id') AS cycle_id,
+      SAFE_CAST((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'occurred_at') AS TIMESTAMP) AS occurred_at
+    FROM `project.analytics.events_*`
+    WHERE event_name IN ('learner_inquiry_created', 'instructor_reply_created')
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end, 'UTC'), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  ), events AS (
+    SELECT DISTINCT event_id, event_name, cycle_id, occurred_at
+    FROM received
+    WHERE occurred_at >= @report_start AND occurred_at < @report_end
+      AND NULLIF(TRIM(event_id), '') IS NOT NULL AND NULLIF(TRIM(cycle_id), '') IS NOT NULL
+  ), answered AS (
+    SELECT q.cycle_id, q.occurred_at AS submitted_at, MIN(r.occurred_at) AS replied_at
+    FROM events q
+    JOIN events r ON r.cycle_id = q.cycle_id AND r.occurred_at > q.occurred_at
+    WHERE q.event_name = 'learner_inquiry_created' AND r.event_name = 'instructor_reply_created'
+    GROUP BY q.cycle_id, q.occurred_at
+  )
+  SELECT AVG(TIMESTAMP_DIFF(replied_at, submitted_at, MICROSECOND) / 3600000000.0) AS average_instructor_response_hours
+  FROM answered
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false and bind the UTC report end in epoch milliseconds.
+  WITH events AS (
+    SELECT DISTINCT _id AS event_id, eventType AS event_name,
+      _openkpis.inquiryCycleId AS cycle_id, timestamp AS occurred_at
+    FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+    WHERE eventType IN ('learner_inquiry_created', 'instructor_reply_created')
+      AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+      AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+      AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+      AND NULLIF(TRIM(_id), '') IS NOT NULL
+      AND NULLIF(TRIM(_openkpis.inquiryCycleId), '') IS NOT NULL
+  ), answered AS (
+    SELECT q.cycle_id, q.occurred_at AS submitted_at, MIN(r.occurred_at) AS replied_at
+    FROM events q
+    JOIN events r ON r.cycle_id = q.cycle_id AND r.occurred_at > q.occurred_at
+    WHERE q.event_name = 'learner_inquiry_created' AND r.event_name = 'instructor_reply_created'
+    GROUP BY q.cycle_id, q.occurred_at
+  )
+  SELECT AVG((CAST(replied_at AS DOUBLE) - CAST(submitted_at AS DOUBLE)) / 3600.0) AS average_instructor_response_hours
+  FROM answered
+
+Calculation Notes: |
+  1️⃣ Require one unique cycle ID per new question and stable event IDs for identical retries. Count each answered cycle once.
+  2️⃣ Measure elapsed UTC hours from submission to the first later qualifying reply, both within the selected period.
+  3️⃣ Include only events received by each analytics platform before the reporting period ended. Coverage may differ.
+  4️⃣ Return null when no inquiries have a qualifying reply.
+  5️⃣ Each W3 event is a separate emission with its own digitalData.user and digitalData.product snapshot when applicable.
+
+Business Use Case: |
+  1️⃣ Support managers shift teaching assistant coverage when response times rise in a course.
+  2️⃣ Course leads compare inquiry channels to decide where instructors need additional support.
+  3️⃣ Academic teams review response trends after changing teaching workloads to assess whether waits have shortened.
+
+
+Source Data: [Application or Server Logs, Digital Analytics]
+
+Report Attributes: [Course ID, Inquiry channel, Inquiry submission date, Inquiry submission hour]
+
+Recommended Reporting Views: [Learner Support Performance, Instructor Response Trends, Course Support Coverage]
+
+Segment Eligibility: |
+  Inquiry Channel EQUALS "Discussion forum"
+
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-06T13:30:22.457943+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-02T06:04:56.547+00:00
+
