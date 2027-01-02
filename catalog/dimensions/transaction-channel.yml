@@ -1,0 +1,164 @@
+# Dimension: Transaction Channel
+# Generated: 2027-01-02T05:03:08.146Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Dimension Name: Transaction Channel
+Aliases: [Transaction Medium, Banking Channel]
+
+
+Description: |
+  Identifies where a customer completed a financial transaction, such as through online banking, a mobile app or a bank branch. It helps banks compare demand across service channels.
+
+Category: Conversion
+
+Tags: [banking, financial transactions, service channels, payments]
+
+Industry: [Finance]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Store Experience, Payment]
+
+Owning Function: Payments
+
+Scope: Event
+
+Measurement Channels: [Other Offline, Mobile App, Web]
+
+Data Type: string
+
+
+GA4 Event: |
+  financial_transaction_completed — records the channel used to complete a financial transaction
+
+Adobe Event: |
+  financial_transaction_completed — records the channel used to complete a financial transaction
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "financial_transaction_completed",
+            "eventId": "evt-7f83a21c",
+            "timeStamp": "2026-10-16T12:00:00Z"
+          },
+          "attributes": {
+            "transactionChannel": "Mobile app"
+          }
+        }
+      ]
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "financial_transaction_completed",
+      "event_id": "evt-7f83a21c",
+      "occurred_at": "2026-10-16T12:00:00Z",
+      "transaction_channel": "Mobile app"
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "financial_transaction_completed",
+      "eventInfo": {
+        "eventId": "evt-7f83a21c",
+        "timestamp": "2026-10-16T12:00:00Z"
+      },
+      "data": {
+        "transactionChannel": "Mobile app"
+      }
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "evt-7f83a21c",
+      "timestamp": "2026-10-16T12:00:00Z",
+      "eventType": "financial_transaction_completed",
+      "_openkpis": {
+        "transactionChannel": "Mobile app"
+      }
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH transactions AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS completed_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) p WHERE p.key = 'transaction_channel') AS transaction_channel
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE event_name = 'financial_transaction_completed'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, completed_at, transaction_channel
+  FROM transactions
+  WHERE completed_at >= @report_start
+    AND completed_at < @report_end
+    AND event_id IS NOT NULL
+    AND event_id <> ''
+
+AEP Query Service SQL: |
+  -- Configure the Query Service session with drop_system_columns=false.
+  SELECT DISTINCT
+    _id AS event_id,
+    timestamp AS completed_at,
+    _openkpis.transactionChannel AS transaction_channel
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'financial_transaction_completed'
+    AND _acp_system_metadata.ingestTime < $report_end_epoch_ms
+    AND timestamp >= $report_start
+    AND timestamp < $report_end
+    AND _id IS NOT NULL
+    AND _id <> ''
+
+Calculation Notes: |
+  1️⃣ Require one unique event ID per completed transaction and reuse its original channel and time on retries.
+  2️⃣ Exclude test transactions at source and omit records without an event ID.
+  3️⃣ Use the recorded channel unchanged, including a missing value when the source supplies none.
+  4️⃣ Include transactions completed from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
+
+Business Use Case: |
+  1️⃣ Payments teams compare transaction volumes by channel to prioritize improvements to digital banking.
+  2️⃣ Branch managers adjust staffing when transaction demand shifts between branches and digital channels.
+
+
+Source Data: [Digital Analytics, Offline Operational System, Finance or ERP]
+
+Report Attributes: [Transaction Channel, Transaction Completion Time]
+
+Segment Eligibility: |
+  Transaction Channel EQUALS "Mobile app"
+
+Related Dimensions: [payment-method, customer-segment]
+
+Derived Dimensions: [coupon-code, fulfillment-method]
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-05T17:30:25.799499+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-02T05:03:07.88+00:00
+
