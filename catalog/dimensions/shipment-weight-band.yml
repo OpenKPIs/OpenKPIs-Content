@@ -1,0 +1,204 @@
+# Dimension: Shipment Weight Band
+# Generated: 2027-01-02T01:06:00.508Z
+# Contributed by: devyendarm
+# Last modified by: devyendarm@gmail.com
+
+Dimension Name: Shipment Weight Band
+Aliases: [Shipping Weight Band, Shipment Weight Range, Consignment Weight Band]
+
+
+Description: |
+  The weight range used to price a shipment when a shopper submits shipping details at checkout. It helps teams compare shipping choices across lighter and heavier shipments.
+
+Category: Operational Efficiency
+
+Tags: [shipment weight, shipping rates, checkout, fulfillment]
+
+Industry: [Automotive, Telecommunications, Manufacturing, Technology, E-commerce, Retail]
+
+Business Criticality: High
+
+Journey / Navigation Area: [Checkout]
+
+Owning Function: Fulfillment & Logistics
+
+Scope: Event
+
+Measurement Channels: [Mobile App, Web]
+
+Data Type: string
+
+
+GA4 Event: |
+  add_shipping_info — records the shipment weight band when the shopper submits shipping details
+
+Adobe Event: |
+  add_shipping_info — records the shipment weight band when the shopper submits shipping details
+
+W3 Data Layer: |
+  {
+    "digitalData": {
+      "event": [
+        {
+          "eventInfo": {
+            "eventName": "add_shipping_info",
+            "eventID": "ship-7f9b20c1",
+            "timeStamp": "2026-11-18T15:42:00Z"
+          },
+          "attributes": {
+            "shipmentWeightBand": "Over 5 to 10 kg"
+          }
+        }
+      ],
+      "cart": {
+        "attributes": {
+          "shippingTier": "standard"
+        },
+        "item": [
+          {
+            "productInfo": {
+              "productID": "SKU-1042"
+            }
+          }
+        ]
+      }
+    }
+  }
+
+GA4 Data Layer: |
+  [
+    {
+      "event": "add_shipping_info",
+      "event_id": "ship-7f9b20c1",
+      "occurred_at": "2026-11-18T15:42:00Z",
+      "shipment_weight_band": "Over 5 to 10 kg",
+      "ecommerce": {
+        "shipping_tier": "standard",
+        "items": [
+          {
+            "item_id": "SKU-1042"
+          }
+        ]
+      }
+    }
+  ]
+
+Adobe Client Data Layer: |
+  [
+    {
+      "event": "add_shipping_info",
+      "eventInfo": {
+        "eventId": "ship-7f9b20c1",
+        "timestamp": "2026-11-18T15:42:00Z"
+      },
+      "data": {
+        "shipmentWeightBand": "Over 5 to 10 kg"
+      },
+      "commerce": {
+        "shipping": {
+          "shippingMethod": "standard"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1042"
+        }
+      ]
+    }
+  ]
+
+XDM Mapping: |
+  [
+    {
+      "_id": "ship-7f9b20c1",
+      "timestamp": "2026-11-18T15:42:00Z",
+      "eventType": "add_shipping_info",
+      "_openkpis": {
+        "shipmentWeightBand": "Over 5 to 10 kg"
+      },
+      "commerce": {
+        "shipping": {
+          "shippingMethod": "standard"
+        }
+      },
+      "productListItems": [
+        {
+          "SKU": "SKU-1042"
+        }
+      ]
+    }
+  ]
+
+Google Analytics SQL: |
+  WITH submissions AS (
+    SELECT
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'event_id') AS event_id,
+      SAFE_CAST((SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'occurred_at') AS TIMESTAMP) AS occurred_at,
+      (SELECT p.value.string_value FROM UNNEST(event_params) AS p WHERE p.key = 'shipment_weight_band') AS shipment_weight_band
+    FROM `your-project.analytics_123456789.events_*`
+    WHERE event_name = 'add_shipping_info'
+      AND _TABLE_SUFFIX <= FORMAT_DATE('%Y%m%d', DATE_ADD(DATE(@report_end, 'UTC'), INTERVAL 1 DAY))
+      AND event_timestamp < UNIX_MICROS(@report_end)
+  )
+  SELECT DISTINCT event_id, shipment_weight_band
+  FROM submissions
+  WHERE occurred_at >= @report_start
+    AND occurred_at < @report_end
+    AND event_id IS NOT NULL
+    AND event_id <> ''
+
+AEP Query Service SQL: |
+  -- Configure drop_system_columns=false before running this query.
+  SELECT DISTINCT
+    _id AS event_id,
+    _openkpis.shipmentWeightBand AS shipment_weight_band
+  FROM {{AEP_EXPERIENCE_EVENT_DATASET}}
+  WHERE eventType = 'add_shipping_info'
+    AND _acp_system_metadata.ingestTime < {{REPORT_END_EPOCH_MS}}
+    AND timestamp >= CAST('{{REPORT_START_UTC}}' AS TIMESTAMP)
+    AND timestamp < CAST('{{REPORT_END_UTC}}' AS TIMESTAMP)
+    AND _id IS NOT NULL
+    AND _id <> ''
+
+Calculation Notes: |
+  1️⃣ Capture the approved band for the whole shipment’s quoted weight in kilograms, including all packages.
+  2️⃣ The source labels valid zero weight “Zero Weight” and missing or invalid weight “Unknown”.
+  3️⃣ Use one unique event ID per shipment submission and retain the original band and time on retries.
+  4️⃣ Include submissions from the reporting period start up to, but excluding, its end.
+  5️⃣ Include only events received by each analytics platform before the reporting period ended.
+
+Business Use Case: |
+  1️⃣ Checkout teams test clearer fee messaging when heavier shipments show higher checkout abandonment.
+  2️⃣ Logistics teams review service options when shoppers rarely choose expedited shipping for heavier shipments.
+
+Dependencies:
+  Events: [add-shipping-info]
+
+Source Data: [Commerce Platform, Digital Analytics]
+
+Report Attributes: [Shipping Tier, Shipment Weight Band]
+
+Segment Eligibility: |
+  Shipment Weight Band EQUALS "Over 50 kg"
+
+Related Dimensions: [shipping-tier, shipment-mode, fulfillment-method]
+
+
+Data Sensitivity: Internal
+
+Contains PII: No
+
+Status: published
+
+Version: 1.0.0
+
+Validation Status: needs_human_review
+
+Contributed By: devyendarm
+
+Created At: 2026-09-04T17:30:27.768449+00:00
+
+Last Modified By: devyendarm@gmail.com
+
+Last Modified At: 2027-01-02T01:06:00.165+00:00
+
